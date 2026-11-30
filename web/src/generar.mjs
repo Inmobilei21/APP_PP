@@ -35,7 +35,8 @@ ${l.map((t, i) => `<text x="160" y="${y0 + i * tam * 1.15}" font-family="Georgia
 }
 
 export function listaPaginas(posts = []) {
-  for (const p of posts) if (!p.coverUrl) { p.coverUrl = `/img/portadas/${p.slug}.svg`; p.portadaGenerada = true; }
+  // Todas las tarjetas del blog llevan la portada de la marca (mismo estilo); la foto, si la hay, va dentro del artículo.
+  for (const p of posts) { p.portadaMarca = `/img/portadas/${p.slug}.svg`; if (!p.coverUrl) { p.coverUrl = p.portadaMarca; p.portadaGenerada = true; } }
   const lista = [
     { ruta: R.inicio, activo: "inicio", titulo: "Asesoría en Jaén para pymes y autónomos | ProPymes",
       descripcion: "Asesoría fiscal, contable, laboral y jurídica en Jaén para pymes y autónomos. Oficina en Avda. de Granada. Primera consulta sin compromiso.",
@@ -96,7 +97,7 @@ export function generar({ posts = [], limpias = true, wix = false } = {}) {
   const hoy = new Date().toISOString().slice(0, 10);
   const lista = listaPaginas(posts);
   const out = { "img/iconos.svg": sprite() };
-  for (const p of posts) if (!p.coverUrl || p.portadaGenerada) out[`img/portadas/${p.slug}.svg`] = portadaSvg(p.title);
+  for (const p of posts) out[`img/portadas/${p.slug}.svg`] = portadaSvg(p.title);
   for (const p of lista) out[archivo(p.ruta)] = wix ? conMedia(pagina(p)) : pagina(p);
   out["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

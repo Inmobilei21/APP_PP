@@ -260,7 +260,7 @@ export function nosotros() {
 // ------------------------------------------------------------------ Blog
 // posts: [{ slug, title, excerpt, dateISO, dateLabel, minutos, coverUrl, coverAlt, html, descripcion }]
 export const tarjetaPost = p => `<a class="post" href="${R.post(p)}">
-  <div class="post-img"${p.coverUrl ? ` style="background-image:url('${esc(p.coverUrl)}')" role="img" aria-label="${esc(p.coverAlt || p.title)}"` : ""}></div>
+  <div class="post-img"${p.portadaMarca || p.coverUrl ? ` style="background-image:url('${esc(p.portadaMarca || p.coverUrl)}')" role="img" aria-label="${esc(p.coverAlt || p.title)}"` : ""}></div>
   <div class="post-txt"><p class="post-meta"><time datetime="${esc(p.dateISO)}">${esc(p.dateLabel)}</time>${p.minutos ? ` · ${p.minutos} min de lectura` : ""}</p><h3>${esc(p.title)}</h3>${p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ""}</div>
 </a>`;
 
