@@ -43,7 +43,7 @@ export async function actualizarBlog() {
     const v = conocidos.find(x => clave(x.title) === clave(p.title)) || {};
     const img = p.media?.wixMedia?.image;
     const cover = img?.url || (img?.id ? `https://static.wixstatic.com/media/${img.id}` : "") || v.cover || "";
-    return { title: p.title, slugViejo: v.slugViejo || p.slug, fecha: v.fecha || p.firstPublishedDate, editado: p.lastPublishedDate || v.editado,
+    return { title: p.title, tituloSeo: v.tituloSeo, slugViejo: v.slugViejo || p.slug, fecha: v.fecha || p.firstPublishedDate, editado: p.lastPublishedDate || v.editado,
       excerpt: p.excerpt, cover, html: limpiar(htmlDeRico(p.richContent?.nodes || [])) || v.html || "" };
   });
   const tmp = join(RAIZ, ".posts-wix.json");

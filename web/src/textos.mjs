@@ -107,7 +107,7 @@ export const TEXTOS = {
     ],
   },
   administrativo: {
-    titulo: "Gestión administrativa en Jaén: trámites y licencias",
+    titulo: "Gestión administrativa y trámites en Jaén",
     desc: "Gestión administrativa en Jaén: trámites ante organismos, notificaciones electrónicas, certificados, registros y licencias, con cada plazo controlado.",
     texto: [
       "Hoy casi todos los trámites con la Administración son electrónicos y tienen plazos muy cortos. Nuestra gestión administrativa en Jaén centraliza esas gestiones: solicitudes, escritos, certificados, inscripciones, licencias y comunicaciones con Hacienda, la Seguridad Social, la Junta de Andalucía o el Ayuntamiento.",
@@ -122,7 +122,7 @@ export const TEXTOS = {
     ],
   },
   personalizado: {
-    titulo: "Asesoría integral personalizada para empresas en Jaén",
+    titulo: "Asesoría integral personalizada en Jaén",
     desc: "Servicio de asesoría a medida en Jaén: fiscal, contable, laboral y jurídico en un solo paquete, con un asesor de referencia y una cuota clara.",
     texto: [
       "Cada empresa es distinta y no todas necesitan lo mismo. Con el servicio personalizado diseñamos un paquete de asesoría integral a la medida de su negocio en Jaén: solo las áreas que necesita, coordinadas por un mismo equipo y con una cuota cerrada que conoce desde el principio.",

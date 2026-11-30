@@ -10,6 +10,12 @@ import { sprite } from "./iconos.mjs";
 import { TEXTOS } from "./textos.mjs";
 import { R, modo } from "./rutas.mjs";
 
+// Título SEO de un artículo: como mucho 60 caracteres (lo que muestra Google).
+const tituloPost = p => {
+  const t = p.tituloSeo || p.title;
+  if (`${t} | ProPymes`.length <= 60) return `${t} | ProPymes`;
+  return t.length <= 60 ? t : t.slice(0, 59).replace(/\s+\S*$/, "") + "…";
+};
 const faqLd = t => ({ "@context": "https://schema.org", "@type": "FAQPage",
   mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
 
@@ -44,13 +50,13 @@ export function listaPaginas(posts = []) {
     { ruta: R.app, titulo: "App del área de cliente | ProPymes",
       descripcion: "La app de ProPymes para iPhone y Android: su documentación, declaraciones, mensajes con su asesor y avisos de plazos, siempre a mano.",
       cuerpo: P.app() },
-    { ruta: R.aviso, titulo: "Aviso legal | ProPymes", descripcion: "Aviso legal de la web de ProPymes Asesores: titular, condiciones de uso, propiedad intelectual y legislación aplicable.", cuerpo: P.avisoLegal() },
+    { ruta: R.aviso, titulo: "Aviso legal y condiciones de uso | ProPymes", descripcion: "Aviso legal de la web de ProPymes Asesores: titular, condiciones de uso, propiedad intelectual y legislación aplicable.", cuerpo: P.avisoLegal() },
     { ruta: R.privacidad, titulo: "Política de privacidad | ProPymes", descripcion: "Cómo trata ProPymes Asesores sus datos personales: finalidades, conservación, destinatarios y cómo ejercer sus derechos.", cuerpo: P.privacidad() },
     { ruta: R.cookies, titulo: "Política de cookies | ProPymes", descripcion: "Qué cookies usa la web de ProPymes Asesores y cómo puede desactivarlas desde su navegador.", cuerpo: P.cookies() },
   ];
   for (const p of posts) {
     const otros = posts.filter(x => x !== p);
-    lista.push({ ruta: R.post(p), activo: "blog", tipo: "article", titulo: `${p.title} | ProPymes`, descripcion: p.descripcion,
+    lista.push({ ruta: R.post(p), activo: "blog", tipo: "article", titulo: tituloPost(p), descripcion: p.descripcion,
       imagen: p.coverUrl, cuerpo: P.articulo(p, otros), prioridad: 0.6, lastmod: p.updatedISO || p.dateISO,
       jsonLd: { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.descripcion,
         datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: p.coverUrl || undefined,
@@ -78,6 +84,35 @@ ${lista.map(p => `  <url><loc>${E.web}${encodeURI(p.ruta === "/index.html" ? "/"
   out[limpias ? "404" : "404.html"] = pagina({ ruta: "/404", titulo: "Página no encontrada | ProPymes", descripcion: "La página que busca no existe.", indexar: false,
     cuerpo: `<section class="ph"><div class="ph-in"><p class="eyebrow">Error 404</p><h1>Esta página ya no existe</h1><p class="ph-texto">Puede que la dirección haya cambiado. Estas son las secciones principales:</p>
 <div class="chips"><a href="${R.inicio}">Inicio</a><a href="${R.servicios}">Servicios</a><a href="${R.blog}">Blog</a><a href="${R.contacto}">Contacto</a></div></div></section>` });
+  // llms.txt (llmstxt.org): resumen de la web para buscadores y asistentes con IA.
+  const url = r => `${E.web}${encodeURI(r)}`;
+  out["llms.txt"] = `# ${E.nombre}
+
+> Asesoría en Jaén para pymes y autónomos: fiscal, contable, laboral, jurídica, protección de datos, auditoría, seguros y subvenciones. Oficina en ${E.direccion}, ${E.cp} ${E.ciudad}. Teléfono ${E.telefono}. ${E.horario}.
+
+ProPymes Asesores acompaña a empresas y autónomos de Jaén y provincia con un servicio integral: impuestos, contabilidad, nóminas, contratos y trámites. Los clientes tienen área privada y app (iPhone y Android) con su documentación y mensajes con su asesor. La primera consulta es sin compromiso, en la oficina, por teléfono o por videollamada, y se puede reservar en línea.
+
+## Servicios
+
+${SERVICIOS.map(s => `- [${s.nombre}](${url(R.srv(s))}): ${TEXTOS[s.slug]?.desc || s.intro}`).join("\n")}
+
+## Empresa y contacto
+
+- [Nuestro equipo](${url(R.nosotros)}): quiénes somos y cómo trabajamos.
+- [Contacto y cita previa](${url(R.contacto)}): teléfono ${E.telefono}, WhatsApp, correo ${E.email} y reserva de cita en línea.
+- [App del área de cliente](${url(R.app)}): documentación, declaraciones, mensajes y avisos de plazos.
+- [Trabaja con nosotros](${url(R.trabajo)})
+
+## Blog
+
+${posts.map(p => `- [${p.title}](${url(R.post(p))}): ${p.descripcion}`).join("\n") || "- Próximamente."}
+
+## Optional
+
+- [Aviso legal](${url(R.aviso)})
+- [Política de privacidad](${url(R.privacidad)})
+- [Mapa del sitio](${E.web}/sitemap.xml)
+`;
   out["robots.txt"] = `User-agent: *\nAllow: /\n\nSitemap: ${E.web}/sitemap.xml\n`;
   return out;
 }

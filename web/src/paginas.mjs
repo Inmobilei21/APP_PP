@@ -154,7 +154,7 @@ export function inicio(posts = []) {
 export function servicios() {
   return `${cabeceraPagina({ eyebrow: "Servicios", titulo: "¿Qué podemos ofrecerle?", texto: "Una amplia gama de servicios para facilitar la gestión y el control de su empresa: impuestos, contabilidad, personas, contratos y mucho más. Todo coordinado para que usted se centre en su negocio, con acceso a su documentación en cualquier momento." })}
 <section class="sec sec-pegada">
-  <div class="sec-in"><div class="srv-grid">${SERVICIOS.map(tarjetaServicio).join("")}</div></div>
+  <div class="sec-in"><h2 class="sr">Nuestros servicios</h2><div class="srv-grid">${SERVICIOS.map(tarjetaServicio).join("")}</div></div>
 </section>
 <section class="sec sec-crema">
   <div class="sec-in"><div class="sec-cab"><p class="eyebrow">Cómo trabajamos</p><h2>Una propuesta clara, adaptada a su empresa</h2></div>${pasos()}</div>
@@ -256,6 +256,7 @@ export function blog(posts = []) {
   return `${cabeceraPagina({ eyebrow: "Blog", titulo: "Actualidad fiscal, laboral y empresarial", texto: "Novedades, plazos y consejos prácticos para pymes y autónomos de Jaén, explicados con claridad por nuestro equipo de asesores." })}
 <section class="sec sec-pegada">
   <div class="sec-in">
+    <h2 class="sr">Artículos publicados</h2>
     <div class="posts">${posts.length ? posts.map(tarjetaPost).join("") : '<p class="estado">Pronto publicaremos nuevos artículos.</p>'}</div>
   </div>
 </section>`;
@@ -316,6 +317,7 @@ export function trabajo() {
 <section class="sec sec-pegada">
   <div class="sec-in dos dos-arriba">
     <div>
+      <h2 class="sr">Por qué trabajar en ProPymes</h2>
       <ul class="valores">
         <li>${icono("grafica")}<div><h3>Crecimiento</h3><p>Formación continua y trabajo con clientes de sectores muy distintos.</p></div></li>
         <li>${icono("personas")}<div><h3>Buen equipo</h3><p>Un despacho cercano, donde se comparte el conocimiento.</p></div></li>
@@ -337,6 +339,7 @@ export function app() {
 <section class="sec sec-pegada">
   <div class="sec-in dos">
     <div>
+      <h2 class="sr">Qué puede hacer con la app</h2>
       <ul class="valores">
         <li>${icono("carpeta")}<div><h3>Su documentación</h3><p>Facturas, bancos, contabilidad, declaraciones y escrituras, ordenadas por carpetas y ejercicios.</p></div></li>
         <li>${icono("movil")}<div><h3>Envíe documentos al momento</h3><p>Comparta una factura en PDF o en foto desde WhatsApp, el correo o la galería y llega a su carpeta.</p></div></li>
@@ -346,7 +349,7 @@ export function app() {
       <p class="nota">La app estará muy pronto en el App Store y en Google Play. Mientras tanto, puede entrar desde el navegador del móvil o del ordenador.</p>
       <a class="btn btn-arena" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}Entrar al área de cliente</a>
     </div>
-    <div class="app-movil app-movil-doble"><img src="/img/app-inicio.webp" alt="Inicio del área de cliente en la app" width="360" height="780" loading="lazy"><img src="/img/app-documentos.webp" alt="Documentación en la app" width="360" height="780" loading="lazy"></div>
+    <div class="app-movil app-movil-doble"><img src="/img/app-inicio.webp" alt="Inicio del área de cliente en la app" width="360" height="780" fetchpriority="high"><img src="/img/app-documentos.webp" alt="Documentación en la app" width="360" height="780" loading="lazy"></div>
   </div>
 </section>`;
 }

@@ -9,7 +9,7 @@ const V = "2";   // versión de css/js (caché)
 // ruta: dirección pública de la página («/», «/fiscal», «/post/…»). La canónica es siempre el dominio definitivo.
 export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts = [], claseBody = "", jsonLd = null, indexar = true, tipo = "website", imagen = "" }) {
   const url = `${E.web}${encodeURI(ruta)}`;
-  const tituloCompleto = titulo.includes("ProPymes") ? titulo : `${titulo} | ProPymes Asesores`;
+  const tituloCompleto = titulo.includes("ProPymes") || `${titulo} | ProPymes Asesores`.length > 60 ? titulo : `${titulo} | ProPymes Asesores`;
   const rutasJs = { privacidad: R.privacidad, blog: R.blog, limpias: R.limpias };
   return `<!doctype html>
 <html lang="es">
