@@ -1,4 +1,4 @@
-/* PP · Service worker mínimo: solo recibe los PDF que se comparten a la app desde el móvil
+/* PP · Service worker mínimo: solo recibe los PDF y fotos que se comparten a la app desde el móvil
    (Web Share Target). No guarda en caché nada más: el resto de peticiones van directas a la red. */
 const SHARE_CACHE = "pp-compartidos";
 

@@ -116,7 +116,7 @@ def rebrand(path):
         text = re.sub(r'(<div class="brand"><img src=")data:image/[a-z+]+;base64,[A-Za-z0-9+/=]+(")', r"\1/logo-pp-light.png?v=pp7\2", text)
         text = img_uri("mobile-logo").sub(r"\1/logo-pp.png?v=pp7\2", text)
         text = re.sub(r'(href="/(?:favicon|apple-touch-icon)\.png)\?v=\d+', r"\1?v=pp7", text)
-        text = text.replace('href="/manifest.webmanifest?v=5"', 'href="/manifest.webmanifest?v=pp7"')
+        text = text.replace('href="/manifest.webmanifest?v=5"', 'href="/manifest.webmanifest?v=pp8"')
         text = re.sub(r'(<link rel="stylesheet" href="/styles\.css)(\?v=[^"]*)?"', r'\1\2"><link rel="stylesheet" href="/pp-theme.css?v=pp23"', text, count=1)
     if path.name == "app.js":
         text = img_uri("chat-brand-logo").sub(r"\1/app-icon-192.png?v=pp7\2", text)
@@ -228,11 +228,11 @@ shutil.copy2(BRAND / "pp-gestion.js", pub / "pp-gestion.js")
 shutil.copy2(AM / "public" / "splash-logo.png", pub / "molinero" / "logo-claro.png")
 shutil.copy2(BRAND / "sw.js", pub / "sw.js")
 
-# La app instalada aparece en "Compartir" del móvil para recibir PDF (Android; iPhone no lo permite a las web-apps)
+# La app instalada aparece en "Compartir" del móvil para recibir PDF y fotos (Android; iPhone no lo permite a las web-apps)
 import json
 manifest = json.loads((pub / "manifest.webmanifest").read_text(encoding="utf8"))
 manifest["share_target"] = {"action": "/compartir", "method": "POST", "enctype": "multipart/form-data",
-                            "params": {"title": "title", "text": "text", "files": [{"name": "documentos", "accept": ["application/pdf", ".pdf"]}]}}
+                            "params": {"title": "title", "text": "text", "files": [{"name": "documentos", "accept": ["application/pdf", ".pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", ".jpg", ".jpeg", ".png", ".webp", ".heic"]}]}}
 (pub / "manifest.webmanifest").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf8")
 shutil.copytree(DEMO / "pdf", pub / "demo", dirs_exist_ok=True)
 shutil.copy2(DEMO / "documentos.json", pub / "demo" / "documentos.json")
@@ -245,7 +245,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp24"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp25"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 
@@ -271,7 +271,7 @@ push_js += """
 """
 open(PP / "push.js", "w", encoding="utf8", newline="").write(push_js)
 html = (pub / "index.html").read_text(encoding="utf8")
-html, n = re.subn(r"</body>", '<script src="/pp-app-nativa.js?v=2"></script>\n</body>', html, count=1)
+html, n = re.subn(r"</body>", '<script src="/pp-app-nativa.js?v=3"></script>\n</body>', html, count=1)
 assert n == 1
 (pub / "index.html").write_text(html, encoding="utf8")
 

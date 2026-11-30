@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PDF que llegan a la app desde «Compartir» o «Abrir con» de otra app (WhatsApp, correo, Archivos…).
+ * PDF y fotos que llegan a la app desde «Compartir» o «Abrir con» de otra app (WhatsApp, correo, Archivos…).
  * Se copian a la caché de la app y la web los recoge con pendientes() (y el aviso «recibido»),
  * para mostrarlos en «Enviar documentación».
  */
@@ -72,12 +72,13 @@ public class CompartidoPlugin extends Plugin {
     }
 
     private JSObject copiar(Uri uri) {
-        String nombre = "documento.pdf";
+        String tipoUri = getContext().getContentResolver().getType(uri);
+        String nombre = tipoUri != null && tipoUri.startsWith("image/") ? "foto" : "documento.pdf";
         try (Cursor c = getContext().getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
             if (c != null && c.moveToFirst() && c.getString(0) != null) nombre = c.getString(0);
         } catch (Exception ignored) {}
         nombre = nombre.replaceAll("[\\\\/:*?\"<>|]", "_");
-        String tipo = getContext().getContentResolver().getType(uri);
+        String tipo = tipoUri;
         File carpeta = new File(getContext().getCacheDir(), "compartidos/" + System.currentTimeMillis());
         if (!carpeta.mkdirs() && !carpeta.isDirectory()) return null;
         File destino = new File(carpeta, nombre);

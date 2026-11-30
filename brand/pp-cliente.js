@@ -120,6 +120,12 @@
   // quedan en este dispositivo (IndexedDB) en Mis documentos › Documentos enviados. La demo no envía nada.
   const FOLDERS = ["Facturas emitidas", "Facturas recibidas", "Bancos", "Laboral", "Otros documentos"];
   const isDemo = () => signedInUser?.role === "demo";
+  // PDF y fotos (facturas en foto o captura): JPG, PNG, HEIC (iPhone) y WebP.
+  const esImagen = f => /^image\//i.test(f.type || "") || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name || "");
+  const valido = f => /^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/i.test(f.type || "") || /\.(pdf|jpe?g|png|webp|heic|heif)$/i.test(f.name || "");
+  const tipoDe = f => f.type || (esImagen(f) ? (/\.png$/i.test(f.name) ? "image/png" : /\.webp$/i.test(f.name) ? "image/webp" : /\.hei[cf]$/i.test(f.name) ? "image/heic" : "image/jpeg") : "application/pdf");
+  const FOTO = '<span class="pp-img-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></span>';
+  const icono = f => esImagen(f) ? FOTO : '<img src="/icons/pdf.png?v=1" alt="">';
   const base64 = file => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] || ""); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
   const db = () => new Promise((resolve, reject) => {
     const req = indexedDB.open("pp-documentos", 1);
@@ -139,7 +145,7 @@
     const modal = document.createElement("div"); modal.className = "pp-send-modal";
     modal.innerHTML = `<form class="pp-send-card"><button type="button" class="pp-send-close" aria-label="Cerrar">×</button>
       <p class="pp-send-eyebrow">ENVIAR DOCUMENTACIÓN</p><h2>${files.length > 1 ? `${files.length} documentos` : "Nuevo documento"}</h2>
-      <div class="pp-send-files">${files.map(f => `<div><img src="/icons/pdf.png?v=1" alt=""><span><strong>${escapeHtml(f.name)}</strong><small>${sizeText(f.size)}</small></span></div>`).join("")}</div>
+      <div class="pp-send-files">${files.map(f => `<div>${esImagen(f) ? `<img class="pp-send-thumb" src="${URL.createObjectURL(f)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pp-img-icon',textContent:'🖼'}))">` : '<img src="/icons/pdf.png?v=1" alt="">'}<span><strong>${escapeHtml(f.name)}</strong><small>${sizeText(f.size)}</small></span></div>`).join("")}</div>
       <label><span>¿Dónde lo guardamos?</span><select>${FOLDERS.map(f => `<option>${f}</option>`).join("")}</select></label>
       <label><span>Comentario (opcional)</span><input maxlength="120" placeholder="Ej.: factura del proveedor de septiembre"></label>
       <button type="submit">${isDemo() ? "Guardar en Mis documentos" : "Enviar al despacho"}</button>
@@ -160,7 +166,7 @@
           try { await apiJson("/api/cliente/documentos", { method: "POST", body: JSON.stringify({ client: clientPreviewName, folder, note, name: file.name, data: await base64(file) }) }); sent = true; }
           catch (error) { failed = error.message || "No se pudo enviar el documento."; }
         }
-        if (sent || demo) await saveSent({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, size: file.size, folder, note, sent, date: new Date().toISOString(), blob: file });
+        if (sent || demo) await saveSent({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, size: file.size, type: tipoDe(file), folder, note, sent, date: new Date().toISOString(), blob: file });
       }
       if (failed) { submit.disabled = false; submit.textContent = "Reintentar"; const n = modal.querySelector(".pp-send-note"); n.textContent = failed; n.classList.add("error"); return; }
       close(); toast(demo ? (files.length > 1 ? "Documentos guardados en Mis documentos" : "Documento guardado en Mis documentos") : (files.length > 1 ? "Documentos enviados al despacho" : "Documento enviado al despacho"));
@@ -169,18 +175,18 @@
   }
   // La app nativa (pp-app-nativa.js) entrega aquí los PDF compartidos desde otras apps.
   window.ppRecibirDocumentos = files => {
-    const pdf = files.filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-    if (!pdf.length) return toast("Solo se pueden enviar archivos PDF");
+    const ok = files.filter(valido);
+    if (!ok.length) return toast("Solo se pueden enviar PDF o fotos (JPG, PNG, HEIC)");
     if (!document.querySelector(".client-fiscal-overlay")) openClientFiscalArea();
-    sendDialog(pdf);
+    sendDialog(ok);
   };
   function toast(text) {
     const t = document.createElement("div"); t.className = "pp-toast"; t.textContent = text; document.body.appendChild(t);
     setTimeout(() => t.classList.add("on"), 20); setTimeout(() => { t.classList.remove("on"); setTimeout(() => t.remove(), 300); }, 2600);
   }
   function pickFiles() {
-    const input = document.createElement("input"); input.type = "file"; input.accept = "application/pdf,.pdf"; input.multiple = true;
-    input.onchange = () => { const files = [...input.files].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); if (files.length) sendDialog(files); else if (input.files.length) toast("Solo se pueden enviar archivos PDF"); };
+    const input = document.createElement("input"); input.type = "file"; input.accept = "application/pdf,.pdf,image/*"; input.multiple = true;
+    input.onchange = () => { const files = [...input.files].filter(valido); if (files.length) sendDialog(files); else if (input.files.length) toast("Solo se pueden enviar PDF o fotos (JPG, PNG, HEIC)"); };
     input.click();
   }
 
@@ -196,10 +202,10 @@
     }
     const items = await listSent().catch(() => []);
     section.innerHTML = `<div class="pp-sent-head"><h3>Documentos enviados</h3><button type="button" class="pp-upload-btn">＋ Subir documento</button></div>
-      ${items.length ? `<div class="client-fiscal-file-list">${items.map((d, i) => `<div class="client-fiscal-file-row pp-sent-row" data-pp-icon="pdf"><span class="pp-file-icon"><img src="/icons/pdf.png?v=1" alt=""></span><span><strong>${escapeHtml(d.name)}</strong><small>${d.sent ? "✓ Enviado · " : ""}${escapeHtml(d.folder)} · ${dateText(d.date)}${d.note ? " · " + escapeHtml(d.note) : ""}</small></span><button type="button" data-open="${i}">Ver</button><button type="button" class="pp-sent-del" data-del="${i}" aria-label="Eliminar">×</button></div>`).join("")}</div>`
-        : `<p class="pp-sent-empty">Sube un PDF desde aquí o compártelo desde otra app del móvil (Archivos, correo, WhatsApp…) eligiendo ProPymes.</p>`}`;
+      ${items.length ? `<div class="client-fiscal-file-list">${items.map((d, i) => `<div class="client-fiscal-file-row pp-sent-row" data-pp-icon="pdf"><span class="pp-file-icon">${icono(d)}</span><span><strong>${escapeHtml(d.name)}</strong><small>${d.sent ? "✓ Enviado · " : ""}${escapeHtml(d.folder)} · ${dateText(d.date)}${d.note ? " · " + escapeHtml(d.note) : ""}</small></span><button type="button" data-open="${i}">Ver</button><button type="button" class="pp-sent-del" data-del="${i}" aria-label="Eliminar">×</button></div>`).join("")}</div>`
+        : `<p class="pp-sent-empty">Sube un PDF o una foto de la factura desde aquí, o compártelo desde otra app del móvil (Fotos, Archivos, correo, WhatsApp…) eligiendo ProPymes.</p>`}`;
     section.querySelector(".pp-upload-btn").onclick = pickFiles;
-    section.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const d = items[Number(b.dataset.open)]; openDocumentPreview(new File([d.blob], d.name, { type: "application/pdf" })); });
+    section.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const d = items[Number(b.dataset.open)]; openDocumentPreview(new File([d.blob], d.name, { type: d.type || tipoDe(d) })); });
     section.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const d = items[Number(b.dataset.del)]; if (confirm(`¿Eliminar «${d.name}» de este dispositivo?`)) { await deleteSent(d.id); renderSentSection(); } });
   }
   new MutationObserver(() => {
@@ -213,7 +219,7 @@
     const cache = await caches.open("pp-compartidos"), keys = await cache.keys(), files = [];
     for (const req of keys) {
       const res = await cache.match(req);
-      files.push(new File([await res.blob()], decodeURIComponent(res.headers.get("X-File-Name") || "documento.pdf"), { type: "application/pdf" }));
+      files.push(new File([await res.blob()], decodeURIComponent(res.headers.get("X-File-Name") || "documento.pdf"), { type: res.headers.get("Content-Type") || "application/pdf" }));
       await cache.delete(req);
     }
     return files;
@@ -252,7 +258,10 @@
   .pp-send-card h2{margin:0 40px 0 0;font-size:22px}
   .pp-send-files{display:flex;flex-direction:column;gap:6px}
   .pp-send-files>div{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #ece3d6;border-radius:12px;padding:8px 10px}
-  .pp-send-files img{width:28px}.pp-send-files span{display:flex;flex-direction:column;min-width:0}
+  .pp-send-files img{width:28px}
+  .pp-send-files .pp-send-thumb{width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid #ece3d6}
+  .pp-img-icon{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#eef1ff;color:#2F4BD6}
+  .pp-img-icon svg{width:18px;height:18px}.pp-send-files span{display:flex;flex-direction:column;min-width:0}
   .pp-send-files strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp-send-files small{color:#7b8794;font-size:12px}
   .pp-send-card label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700}
   .pp-send-card select,.pp-send-card input{height:46px;border:1px solid #d9ccb6;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;color:#07213d}

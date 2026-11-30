@@ -1,6 +1,6 @@
-// PP · Documentos que el cliente envía desde su área (web o app del móvil: «Subir documento» o «Compartir»).
+// PP · Documentos (PDF y fotos) que el cliente envía desde su área (web o app del móvil: «Subir documento» o «Compartir»).
 // Se guardan en su carpeta del servidor (WebDAV):
-//   CLIENTES/<cliente>/ENVIADO POR EL CLIENTE/<carpeta elegida>/<fecha hora> <archivo>.pdf
+//   CLIENTES/<cliente>/ENVIADO POR EL CLIENTE/<carpeta elegida>/<fecha hora> <archivo>.pdf|.jpg|.png|.heic|.webp
 // Al ser un archivo nuevo en la carpeta del cliente, la aplicación del despacho lo marca como pendiente
 // (el aviso ⚠ de portal-docs.js) y además se avisa a los administradores con una notificación.
 // La cuenta de demostración no envía nada: el documento se queda solo en su dispositivo.
@@ -10,6 +10,15 @@
 const CARPETA = "ENVIADO POR EL CLIENTE";
 const CARPETAS = ["Facturas emitidas", "Facturas recibidas", "Bancos", "Laboral", "Otros documentos"];
 const MAX = 20 * 1024 * 1024;
+// Tipo real por los primeros bytes (no por el nombre): PDF, JPG, PNG, WebP y HEIC/HEIF de iPhone.
+function tipoReal(b) {
+  if (b.subarray(0, 5).toString("latin1") === "%PDF-") return { ext: "pdf", mime: "application/pdf" };
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: "jpg", mime: "image/jpeg" };
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { ext: "png", mime: "image/png" };
+  if (b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return { ext: "webp", mime: "image/webp" };
+  if (b.subarray(4, 8).toString("latin1") === "ftyp" && /^(heic|heix|hevc|heim|heis|mif1|msf1)$/.test(b.subarray(8, 12).toString("latin1"))) return { ext: "heic", mime: "image/heic" };
+  return null;
+}
 
 module.exports = function createEnvios({ davRequest, portalDocs, push, adminIds, loadMetadata, cleanText, readJson, json, requireUser }) {
   const seguro = value => cleanText(value, 140).replace(/[\\/:*?"<>|%\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim();
@@ -30,15 +39,16 @@ module.exports = function createEnvios({ davRequest, portalDocs, push, adminIds,
     const buffer = Buffer.from(String(data || ""), "base64");
     if (!buffer.length) { const e = new Error("El archivo está vacío."); e.status = 400; throw e; }
     if (buffer.length > MAX) { const e = new Error("El archivo supera los 20 MB."); e.status = 413; throw e; }
-    if (buffer.subarray(0, 5).toString("latin1") !== "%PDF-") { const e = new Error("Solo se pueden enviar archivos PDF."); e.status = 415; throw e; }
+    const tipo = tipoReal(buffer);
+    if (!tipo) { const e = new Error("Solo se pueden enviar PDF o fotos (JPG, PNG, HEIC)."); e.status = 415; throw e; }
     const sub = CARPETAS.includes(folder) ? folder : "Otros documentos";
-    let archivo = seguro(name) || "documento.pdf";
-    if (!/\.pdf$/i.test(archivo)) archivo += ".pdf";
+    let archivo = seguro(name) || (tipo.ext === "pdf" ? "documento" : "foto");
+    archivo = archivo.replace(/\.(pdf|jpe?g|png|webp|heic|heif)$/i, "") + "." + tipo.ext;
     const base = `CLIENTES/${identidad(cliente)}`;
     await carpeta(`${base}/${CARPETA}`);
     await carpeta(`${base}/${CARPETA}/${sub}`);
     const ruta = `${base}/${CARPETA}/${sub}/${sello()} ${archivo}`;
-    await davRequest(ruta, { method: "PUT", headers: { "Content-Type": "application/pdf", "Content-Length": String(buffer.length) }, body: buffer });
+    await davRequest(ruta, { method: "PUT", headers: { "Content-Type": tipo.mime, "Content-Length": String(buffer.length) }, body: buffer });
     portalDocs.invalidate(identidad(cliente));
     const nota = cleanText(note, 120);
     push.notify(adminIds(user.id), "clientes", {

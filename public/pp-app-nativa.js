@@ -97,7 +97,7 @@
     if (event.target.closest?.(".logout-button, .s2-salir, .cd2-salir")) desactivar();
   }, true);
 
-  // ------------------------------------------------------------ PDF compartidos desde otras apps
+  // ------------------------------------------------------------ PDF y fotos compartidos desde otras apps
   // iPhone: «Compartir → ProPymes» / «Abrir con» copia el PDF a la app y llega como appUrlOpen (file://…).
   // Android: lo recoge el plugin propio «Compartido» (MainActivity). En los dos casos se lee con
   // Filesystem y se abre la ventana «Enviar documentación» de pp-cliente.js en cuanto se ve el área de cliente.
@@ -122,11 +122,13 @@
     for (const a of archivos) { try { files.push(await leer(a)); } catch {} }
     entregando = false;
     if (files.length) window.ppRecibirDocumentos(files);
-    else window.alert?.("No se pudo abrir el documento compartido. Prueba con «Subir documento».");
+    else window.alert?.("No se pudo abrir el archivo compartido. Prueba con «Subir documento».");
   }
   const recibirUrl = url => {
     if (typeof url !== "string" || !url.startsWith("file:")) return;
-    cola.push({ path: url, name: nombreDe(url), type: /\.pdf$/i.test(url) ? "application/pdf" : "" });
+    const ext = (url.split("?")[0].match(/\.(\w+)$/) || [])[1]?.toLowerCase() || "";
+    const tipos = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", heic: "image/heic", heif: "image/heif", webp: "image/webp" };
+    cola.push({ path: url, name: nombreDe(url), type: tipos[ext] || "" });
     entregar();
   };
   if (FS && AppP) {
