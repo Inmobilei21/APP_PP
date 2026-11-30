@@ -115,9 +115,12 @@
   document.addEventListener("click", event => { if (event.target.closest("body > .c2-nav button:first-child")) setTimeout(toTop, 50); });
 
   // ------------------------------------------------------------ enviar documentos (PDF) desde el móvil
-  // Los PDF llegan desde "Compartir" del móvil (sw.js) o con el botón "Subir documento". De momento
-  // se guardan solo en este dispositivo (IndexedDB) y aparecen en Mis documentos › Documentos enviados.
-  const FOLDERS = ["Facturas emitidas", "Facturas recibidas", "Bancos", "Otros documentos"];
+  // Los PDF llegan desde "Compartir" del móvil (sw.js o la app nativa) o con el botón "Subir documento".
+  // Se envían a la carpeta del cliente en el servidor (pp-envios.js: el despacho lo ve como pendiente) y
+  // quedan en este dispositivo (IndexedDB) en Mis documentos › Documentos enviados. La demo no envía nada.
+  const FOLDERS = ["Facturas emitidas", "Facturas recibidas", "Bancos", "Laboral", "Otros documentos"];
+  const isDemo = () => signedInUser?.role === "demo";
+  const base64 = file => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] || ""); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
   const db = () => new Promise((resolve, reject) => {
     const req = indexedDB.open("pp-documentos", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("enviados", { keyPath: "id" });
@@ -139,8 +142,8 @@
       <div class="pp-send-files">${files.map(f => `<div><img src="/icons/pdf.png?v=1" alt=""><span><strong>${escapeHtml(f.name)}</strong><small>${sizeText(f.size)}</small></span></div>`).join("")}</div>
       <label><span>¿Dónde lo guardamos?</span><select>${FOLDERS.map(f => `<option>${f}</option>`).join("")}</select></label>
       <label><span>Comentario (opcional)</span><input maxlength="120" placeholder="Ej.: factura del proveedor de septiembre"></label>
-      <button type="submit">Guardar en Mis documentos</button>
-      <small class="pp-send-note">Vista previa: el documento se guarda solo en este dispositivo y todavía no se envía al despacho.</small></form>`;
+      <button type="submit">${isDemo() ? "Guardar en Mis documentos" : "Enviar al despacho"}</button>
+      <small class="pp-send-note">${isDemo() ? "Cuenta de demostración: el documento se guarda solo en este dispositivo y no se envía al despacho." : "Tu asesor lo recibe en tu carpeta y lo verás en «Documentos enviados»."}</small></form>`;
     document.body.appendChild(modal);
     const close = () => modal.remove();
     modal.querySelector(".pp-send-close").onclick = close;
@@ -148,8 +151,19 @@
     modal.querySelector("form").addEventListener("submit", async event => {
       event.preventDefault();
       const folder = modal.querySelector("select").value, note = modal.querySelector("input").value.trim();
-      for (const file of files) await saveSent({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, size: file.size, folder, note, date: new Date().toISOString(), blob: file });
-      close(); toast(files.length > 1 ? "Documentos guardados en Mis documentos" : "Documento guardado en Mis documentos");
+      const submit = modal.querySelector("button[type=submit]"), demo = isDemo();
+      submit.disabled = true; submit.textContent = demo ? "Guardando…" : "Enviando…";
+      let failed = "";
+      for (const file of files) {
+        let sent = false;
+        if (!demo) {
+          try { await apiJson("/api/cliente/documentos", { method: "POST", body: JSON.stringify({ client: clientPreviewName, folder, note, name: file.name, data: await base64(file) }) }); sent = true; }
+          catch (error) { failed = error.message || "No se pudo enviar el documento."; }
+        }
+        if (sent || demo) await saveSent({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name, size: file.size, folder, note, sent, date: new Date().toISOString(), blob: file });
+      }
+      if (failed) { submit.disabled = false; submit.textContent = "Reintentar"; const n = modal.querySelector(".pp-send-note"); n.textContent = failed; n.classList.add("error"); return; }
+      close(); toast(demo ? (files.length > 1 ? "Documentos guardados en Mis documentos" : "Documento guardado en Mis documentos") : (files.length > 1 ? "Documentos enviados al despacho" : "Documento enviado al despacho"));
       if (document.querySelector(".client-fiscal-overlay")) renderSentSection(); else openClientFiscalArea();
     });
   }
@@ -182,7 +196,7 @@
     }
     const items = await listSent().catch(() => []);
     section.innerHTML = `<div class="pp-sent-head"><h3>Documentos enviados</h3><button type="button" class="pp-upload-btn">＋ Subir documento</button></div>
-      ${items.length ? `<div class="client-fiscal-file-list">${items.map((d, i) => `<div class="client-fiscal-file-row pp-sent-row" data-pp-icon="pdf"><span class="pp-file-icon"><img src="/icons/pdf.png?v=1" alt=""></span><span><strong>${escapeHtml(d.name)}</strong><small>${escapeHtml(d.folder)} · ${dateText(d.date)}${d.note ? " · " + escapeHtml(d.note) : ""}</small></span><button type="button" data-open="${i}">Ver</button><button type="button" class="pp-sent-del" data-del="${i}" aria-label="Eliminar">×</button></div>`).join("")}</div>`
+      ${items.length ? `<div class="client-fiscal-file-list">${items.map((d, i) => `<div class="client-fiscal-file-row pp-sent-row" data-pp-icon="pdf"><span class="pp-file-icon"><img src="/icons/pdf.png?v=1" alt=""></span><span><strong>${escapeHtml(d.name)}</strong><small>${d.sent ? "✓ Enviado · " : ""}${escapeHtml(d.folder)} · ${dateText(d.date)}${d.note ? " · " + escapeHtml(d.note) : ""}</small></span><button type="button" data-open="${i}">Ver</button><button type="button" class="pp-sent-del" data-del="${i}" aria-label="Eliminar">×</button></div>`).join("")}</div>`
         : `<p class="pp-sent-empty">Sube un PDF desde aquí o compártelo desde otra app del móvil (Archivos, correo, WhatsApp…) eligiendo ProPymes.</p>`}`;
     section.querySelector(".pp-upload-btn").onclick = pickFiles;
     section.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const d = items[Number(b.dataset.open)]; openDocumentPreview(new File([d.blob], d.name, { type: "application/pdf" })); });
@@ -244,6 +258,8 @@
   .pp-send-card select,.pp-send-card input{height:46px;border:1px solid #d9ccb6;border-radius:12px;padding:0 12px;font-size:16px;font-family:inherit;background:#fff;color:#07213d}
   .pp-send-card button[type=submit]{height:48px;border:0;border-radius:12px;background:#07213d;color:#fff;font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
   .pp-send-note{color:#7b8794;font-size:12px;line-height:1.4;text-align:center}
+  .pp-send-note.error{color:#b42318;font-weight:600}
+  .pp-send-card button[type=submit]:disabled{opacity:.7;cursor:progress}
   .pp-toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translate(-50%,20px);opacity:0;z-index:3500;background:#07213d;color:#fff;padding:12px 18px;border-radius:14px;font:600 14px Inter,ui-sans-serif,sans-serif;box-shadow:0 12px 30px rgba(7,33,61,.3);transition:.25s}
   .pp-toast.on{opacity:1;transform:translate(-50%,0)}`;
   document.head.appendChild(css);

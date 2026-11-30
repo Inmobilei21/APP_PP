@@ -1,0 +1,63 @@
+// PP · Documentos que el cliente envía desde su área (web o app del móvil: «Subir documento» o «Compartir»).
+// Se guardan en su carpeta del servidor (WebDAV):
+//   CLIENTES/<cliente>/ENVIADO POR EL CLIENTE/<carpeta elegida>/<fecha hora> <archivo>.pdf
+// Al ser un archivo nuevo en la carpeta del cliente, la aplicación del despacho lo marca como pendiente
+// (el aviso ⚠ de portal-docs.js) y además se avisa a los administradores con una notificación.
+// La cuenta de demostración no envía nada: el documento se queda solo en su dispositivo.
+// Copiado al servidor de PP por tools/brand-pp.py.
+"use strict";
+
+const CARPETA = "ENVIADO POR EL CLIENTE";
+const CARPETAS = ["Facturas emitidas", "Facturas recibidas", "Bancos", "Laboral", "Otros documentos"];
+const MAX = 20 * 1024 * 1024;
+
+module.exports = function createEnvios({ davRequest, portalDocs, push, adminIds, loadMetadata, cleanText, readJson, json, requireUser }) {
+  const seguro = value => cleanText(value, 140).replace(/[\\/:*?"<>|%\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim();
+  const identidad = client => client?.id || client?.name || "";
+  const dos = n => String(n).padStart(2, "0");
+  const sello = (d = new Date()) => {
+    const madrid = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Madrid" }));
+    return `${madrid.getFullYear()}-${dos(madrid.getMonth() + 1)}-${dos(madrid.getDate())} ${dos(madrid.getHours())}${dos(madrid.getMinutes())}`;
+  };
+  async function carpeta(ruta) {
+    try { await davRequest(ruta, { method: "MKCOL" }); }
+    catch (error) { if (error.status !== 405) throw error; }   // 405: ya existe
+  }
+
+  async function guardar(user, { client, folder, note, name, data }) {
+    const cliente = loadMetadata().clients.find(c => c && c.active !== false && identidad(c) === cleanText(client, 200));
+    if (!cliente) { const e = new Error("No se encuentra la carpeta de este cliente."); e.status = 404; throw e; }
+    const buffer = Buffer.from(String(data || ""), "base64");
+    if (!buffer.length) { const e = new Error("El archivo está vacío."); e.status = 400; throw e; }
+    if (buffer.length > MAX) { const e = new Error("El archivo supera los 20 MB."); e.status = 413; throw e; }
+    if (buffer.subarray(0, 5).toString("latin1") !== "%PDF-") { const e = new Error("Solo se pueden enviar archivos PDF."); e.status = 415; throw e; }
+    const sub = CARPETAS.includes(folder) ? folder : "Otros documentos";
+    let archivo = seguro(name) || "documento.pdf";
+    if (!/\.pdf$/i.test(archivo)) archivo += ".pdf";
+    const base = `CLIENTES/${identidad(cliente)}`;
+    await carpeta(`${base}/${CARPETA}`);
+    await carpeta(`${base}/${CARPETA}/${sub}`);
+    const ruta = `${base}/${CARPETA}/${sub}/${sello()} ${archivo}`;
+    await davRequest(ruta, { method: "PUT", headers: { "Content-Type": "application/pdf", "Content-Length": String(buffer.length) }, body: buffer });
+    portalDocs.invalidate(identidad(cliente));
+    const nota = cleanText(note, 120);
+    push.notify(adminIds(user.id), "clientes", {
+      title: `${identidad(cliente)} · documento nuevo`,
+      body: `${archivo} → ${sub}${nota ? ` · ${nota}` : ""}`.slice(0, 140),
+      url: "/", tag: `envio-${identidad(cliente)}`
+    });
+    return { saved: true, path: ruta, folder: sub, name: archivo };
+  }
+
+  return {
+    handle(req, res, requestPath) {
+      if (requestPath !== "/api/cliente/documentos" || req.method !== "POST") return false;
+      const user = requireUser(req, res); if (!user) return true;
+      if (user.role === "demo") { json(res, 200, { saved: false, demo: true }); return true; }
+      readJson(req, Math.ceil(MAX * 1.4)).then(body => guardar(user, body))
+        .then(result => json(res, 201, result))
+        .catch(error => json(res, error.status && error.status < 600 ? error.status : 502, { error: error.message || "No se pudo enviar el documento." }));
+      return true;
+    }
+  };
+};

@@ -245,7 +245,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp23"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp24"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 
@@ -282,6 +282,13 @@ assert hook in srv, "server.js ha cambiado: revisar el enganche de la demo"
 srv = srv.replace(hook, hook + eol + '  if (ppDemo(req, res, requestPath)) return;', 1)
 srv = srv.replace('const http = require("http");', 'const http = require("http");' + eol + 'const ppDemo = require("./pp-demo-server");', 1)
 assert "ppDemo = require" in srv
+# Documentos que envía el cliente (web o app): a su carpeta del servidor, con aviso al despacho.
+shutil.copy2(BRAND / "pp-envios.js", PP / "pp-envios.js")
+ancla = "const preview = text =>"
+assert ancla in srv, "server.js ha cambiado: revisar el enganche de pp-envios"
+srv = srv.replace(ancla, 'const ppEnvios = require("./pp-envios")({ davRequest, portalDocs, push, adminIds, loadMetadata, cleanText, readJson, json, requireUser });' + eol + ancla, 1)
+srv = srv.replace('  if (ppDemo(req, res, requestPath)) return;', '  if (ppDemo(req, res, requestPath)) return;' + eol + '  if (ppEnvios.handle(req, res, requestPath)) return;', 1)
+assert "ppEnvios.handle" in srv
 open(PP / "server.js", "w", encoding="utf8", newline="").write(srv)
 
 print("APP_PP generado desde", AM)
