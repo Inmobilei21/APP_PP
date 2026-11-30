@@ -258,6 +258,11 @@ export function blog(posts = []) {
   <div class="sec-in">
     <h2 class="sr">Artículos publicados</h2>
     <div class="posts">${posts.length ? posts.map(tarjetaPost).join("") : '<p class="estado">Pronto publicaremos nuevos artículos.</p>'}</div>
+    <div class="texto-largo blog-temas">
+      <h2>De qué escribimos</h2>
+      <p>En este blog explicamos, sin tecnicismos, lo que cambia y lo que conviene saber para llevar al día una pyme o una actividad de autónomo: las campañas de la Renta y de Sociedades, el calendario de impuestos trimestrales, las novedades del IVA y de la facturación electrónica, los cambios en cotizaciones y contratos, las ayudas y subvenciones abiertas en Jaén y Andalucía, y asuntos como herencias, donaciones o la creación de una sociedad.</p>
+      <p>Los artículos son orientativos. Cada caso tiene matices, así que si tiene dudas sobre el suyo, <a href="${R.contacto}#cita">reserve una primera consulta sin compromiso</a> y lo vemos juntos.</p>
+    </div>
   </div>
 </section>`;
 }
@@ -276,7 +281,7 @@ export function articulo(p, otros = []) {
   <aside class="art-cta">
     <h2>¿Tiene dudas sobre su caso?</h2>
     <p>Cuéntenos su situación y le orientamos sin compromiso.</p>
-    <div class="hero-btns"><a class="btn btn-arena" href="${R.contacto}#formulario">Contactar</a><a class="btn btn-linea" href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${WHATSAPP}WhatsApp</a></div>
+    <div class="hero-btns"><a class="btn btn-arena" href="${R.contacto}#cita">${icono("calendario")}Pedir cita</a><a class="btn btn-linea" href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${WHATSAPP}WhatsApp</a></div>
   </aside>
   ${otros.length ? `<section class="sec-in art-rel"><h2>Le puede interesar</h2><div class="posts">${otros.slice(0, 3).map(tarjetaPost).join("")}</div></section>` : ""}
 </article>`;
@@ -330,6 +335,19 @@ export function trabajo() {
       <form class="form" data-form="${WIX.formTrabajo}" novalidate><p class="estado">Cargando el formulario…</p></form>
     </div>
   </div>
+</section>
+<section class="sec sec-crema">
+  <div class="sec-in dos dos-arriba">
+    <div class="texto-largo">
+      <h2>Qué perfiles buscamos</h2>
+      <p>Nos interesan tanto profesionales con experiencia como personas que empiezan: graduados en Administración y Dirección de Empresas, Derecho, Economía, Relaciones Laborales o Finanzas y Contabilidad, y técnicos de Formación Profesional en Administración y Finanzas. Valoramos el manejo de programas de contabilidad y nóminas, pero sobre todo el rigor, las ganas de aprender y el trato cercano con el cliente.</p>
+      <p>Si está estudiando y busca hacer prácticas en una asesoría, escríbanos igualmente y cuéntenos qué formación está cursando.</p>
+    </div>
+    <div class="texto-largo">
+      <h2>Cómo es el proceso</h2>
+      <p>Leemos todas las candidaturas. Si su perfil encaja con lo que necesitamos en ese momento, le llamamos para conocernos en una entrevista en nuestra oficina de la Avenida de Granada. Si no hay un puesto abierto, guardamos su currículum para futuros procesos durante un año, salvo que nos pida lo contrario.</p>
+    </div>
+  </div>
 </section>`;
 }
 
@@ -350,6 +368,19 @@ export function app() {
       <a class="btn btn-arena" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}Entrar al área de cliente</a>
     </div>
     <div class="app-movil app-movil-doble"><img src="/img/app-inicio.webp" alt="Inicio del área de cliente en la app" width="360" height="780" fetchpriority="high"><img src="/img/app-documentos.webp" alt="Documentación en la app" width="360" height="780" loading="lazy"></div>
+  </div>
+</section>
+<section class="sec sec-crema">
+  <div class="sec-in dos dos-arriba">
+    <div class="texto-largo">
+      <h2>Cómo empezar a usarla</h2>
+      <p>Si ya es cliente de ProPymes, le damos de alta y recibirá por correo su usuario y una contraseña provisional. Descargue la app, entre con esos datos y elija su propia contraseña. Encontrará su documentación ordenada por carpetas y ejercicios, sus declaraciones presentadas con su justificante y un chat directo con su asesor.</p>
+      <p>Para enviarnos una factura basta con compartirla desde WhatsApp, el correo o la galería del móvil y elegir la carpeta: llega al instante a su expediente y su asesor recibe un aviso.</p>
+    </div>
+    <div class="texto-largo">
+      <h2>Seguridad y privacidad</h2>
+      <p>Cada cliente solo ve su propia documentación. Las conexiones van cifradas y los documentos se guardan en servidores con copias de seguridad. Puede usar la app en el móvil y, con el mismo usuario, entrar desde el ordenador en <a href="${E.areaCliente}" target="_blank" rel="noopener">app.propymesasesores.es</a>.</p>
+    </div>
   </div>
 </section>`;
 }

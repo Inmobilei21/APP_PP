@@ -232,6 +232,7 @@ p{margin:0 0 1em}
 
 /* Textos largos y legales */
 .texto-largo{max-width:760px}
+.blog-temas{margin-top:56px}
 .texto-largo h2{font-size:1.6rem;margin-top:1.4em}
 .texto-largo h2:first-child{margin-top:0}
 .texto-largo p,.texto-largo li{color:#3b4352}
