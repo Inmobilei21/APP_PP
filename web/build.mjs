@@ -3,7 +3,7 @@
 //   node web/build.mjs --wix      → además web/wix/generar.js: el generador en un solo archivo, que se
 //                                   ejecuta dentro de Wix para subir la web sin mandar cada página.
 // Los módulos de Wix (/js/wix/…) los instala Wix en el sitio: no están aquí.
-import { mkdirSync, rmSync, writeFileSync, cpSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, cpSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -17,6 +17,15 @@ const paginas = generar();
 for (const [ruta, html] of Object.entries(paginas)) writeFileSync(join(DIST, ruta), html);
 console.log(`${Object.keys(paginas).length - 1} páginas en web/dist`);
 if (process.argv.includes("--wix")) {
-  mkdirSync(join(RAIZ, "wix"), { recursive: true });
+  // Versión para Wix: imágenes desde Wix Media (no van en el zip) y todo lo demás en wix/web.zip.
+  const { conMedia } = await import("./src/datos.mjs");
+  const W = join(RAIZ, "wix", "sitio");
+  rmSync(join(RAIZ, "wix"), { recursive: true, force: true });
+  mkdirSync(join(W, "css"), { recursive: true }); mkdirSync(join(W, "js"), { recursive: true }); mkdirSync(join(W, "img"), { recursive: true });
+  for (const [ruta, html] of Object.entries(generar({ wix: true }))) writeFileSync(join(W, ruta), html);
+  writeFileSync(join(W, "css", "web.css"), conMedia(readFileSync(join(RAIZ, "static", "css", "web.css"), "utf8")));
+  for (const f of readdirSync(join(RAIZ, "static", "js"))) cpSync(join(RAIZ, "static", "js", f), join(W, "js", f));
+  execFileSync("python3", ["-c", "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2])", join(RAIZ, "wix", "web"), W]);
+  console.log("wix/web.zip listo");
   execFileSync("npx", ["-y", "esbuild@0.24.0", join(RAIZ, "src", "generar.mjs"), "--bundle", "--format=iife", "--global-name=GEN", "--minify", `--outfile=${join(RAIZ, "wix", "generar.js")}`], { stdio: "inherit" });
 }

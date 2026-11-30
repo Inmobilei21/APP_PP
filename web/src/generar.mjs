@@ -1,5 +1,5 @@
 // Punto de entrada para generar las páginas sin sistema de archivos (dentro de Wix): devuelve { ruta: html }.
-import { SERVICIOS, EMPRESA as E } from "./datos.mjs";
+import { SERVICIOS, EMPRESA as E, conMedia } from "./datos.mjs";
 import { pagina } from "./plantilla.mjs";
 import * as P from "./paginas.mjs";
 import { sprite } from "./iconos.mjs";
@@ -27,8 +27,10 @@ function listaPaginas() {
     { archivo: "cookies.html", titulo: "Política de cookies", descripcion: "Política de cookies de la web de ProPymes Asesores.", cuerpo: P.cookies() },
   ];
 }
-export function generar() {
+// wix: true → imágenes desde Wix Media (para subir); false → las locales de static/img.
+export function generar({ wix = false } = {}) {
   const out = { "img/iconos.svg": sprite() };
-  for (const p of listaPaginas()) out[p.archivo] = pagina(p);
+  for (const p of listaPaginas()) out[p.archivo] = wix ? conMedia(pagina(p)) : pagina(p);
   return out;
 }
+export { conMedia };

@@ -120,3 +120,18 @@ export const SERVICIOS = [
 ];
 
 export const PASOS = [["Escuchamos", "Analizamos su situación y prioridades."], ["Proponemos", "Definimos alcance y próximos pasos."], ["Acompañamos", "Ejecutamos con comunicación continua."]];
+
+// Imágenes ya subidas a Wix Media (sitio nuevo). En local se usan las de static/img.
+export const MEDIA = {
+  "logo-horizontal.png": "https://static.wixstatic.com/media/6d3a65_26316bafce9040d1ac579ecc24a6cdd1~mv2.png",
+  "logo-vertical-blanco.png": "https://static.wixstatic.com/media/6d3a65_a53b0b316c4542798332c250235a31df~mv2.png",
+  "marca.png": "https://static.wixstatic.com/media/6d3a65_6a77384e43e44722ba1b2374e19760a0~mv2.png",
+  "icono.png": "https://static.wixstatic.com/media/6d3a65_d7c1cc458df6473d872881b6c487df67~mv2.png",
+  "compartir.jpg": "https://static.wixstatic.com/media/6d3a65_00a91bba359c4d5489a2ca9cc1b1ada5~mv2.jpg",
+  "app-inicio.webp": "https://static.wixstatic.com/media/6d3a65_41d8aec3d1c448199f342549023eda5e~mv2.webp",
+  "app-documentos.webp": "https://static.wixstatic.com/media/6d3a65_20fcd82784964c3bb76b403f3e335e09~mv2.webp",
+};
+// Cambia /img/<archivo> (y la imagen para compartir) por su dirección en Wix Media.
+export const conMedia = texto => texto
+  .replace(/https:\/\/www\.propymesasesores\.es\/img\/([\w.-]+)/g, (m, f) => MEDIA[f] || m)
+  .replace(/\/img\/([\w.-]+\.(?:png|jpg|webp))/g, (m, f) => MEDIA[f] || m);
