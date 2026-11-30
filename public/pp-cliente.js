@@ -317,36 +317,54 @@
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 })();
 
-/* PP · Inicio del área de cliente: tarjeta «Blog de ProPymes» debajo de «¿Necesitas algo?», con el último
-   artículo publicado en www.propymesasesores.es (lo da la web en /api/blog/ultimos). */
+/* PP · Inicio del área de cliente: carrusel «Blog de ProPymes» debajo de «¿Necesitas algo?», con la portada,
+   el título y la fecha de los últimos artículos de www.propymesasesores.es (los da la web en /api/blog/ultimos). */
 (() => {
   const WEB = "https://www.propymesasesores.es";
-  const ICONO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V19a1 1 0 0 0 1 1 2 2 0 0 0 2-2V9h-3"/><path d="M18 20H6a2 2 0 0 1-2-2V5.5"/><path d="M8 8h5M8 11.5h5M8 15h3"/></svg>';
+  const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
   const est = document.createElement("style");
-  est.textContent = "a.client-help-card.pp-blog{margin-top:12px;text-decoration:none;color:inherit}a.client-help-card.pp-blog .c2-ic{background:#e9eef6!important;color:#14345c!important}" +
-    "a.client-help-card.pp-blog small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}";
+  est.textContent = `.pp-blog-carrusel{margin:24px 0 0;padding:0}
+.pp-blog-carrusel .pbc-cab{display:flex;align-items:baseline;justify-content:space-between;padding:0 18px 0 20px;margin-bottom:10px}
+.pp-blog-carrusel .pbc-cab h3{margin:0;font-size:19px;font-weight:700;color:#0b2340}
+.pp-blog-carrusel .pbc-cab a{font-size:14px;font-weight:600;color:#94713e;text-decoration:none}
+.pp-blog-carrusel .pbc-fila{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 16px 14px;scroll-padding-inline:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.pp-blog-carrusel .pbc-fila::-webkit-scrollbar{display:none}
+.pp-blog-carrusel .pbc-art{flex:0 0 78%;max-width:300px;scroll-snap-align:start;border-radius:20px;background:#fff;box-shadow:0 1px 2px rgba(10,36,63,.06),0 10px 24px -16px rgba(10,36,63,.35);overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column}
+.pp-blog-carrusel .pbc-img{aspect-ratio:1200/630;background:#0b2340 center/cover no-repeat}
+.pp-blog-carrusel .pbc-txt{padding:12px 14px 14px}
+.pp-blog-carrusel .pbc-txt small{display:block;font-size:12px;color:#7a8396;margin-bottom:4px}
+.pp-blog-carrusel .pbc-txt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.3;color:#0b2340}
+.pp-blog-carrusel .pbc-puntos{display:flex;justify-content:center;gap:6px}
+.pp-blog-carrusel .pbc-puntos i{width:6px;height:6px;border-radius:50%;background:#dcd3c4;transition:width .2s,background .2s}
+.pp-blog-carrusel .pbc-puntos i.on{width:18px;border-radius:3px;background:#c9a46e}`;
   document.head.appendChild(est);
-  let ultimo = null, pedido = false, cola = false;
+  let articulos = null, pedido = false, cola = false;
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fecha = iso => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`; };
   function pedir() {
     if (pedido) return; pedido = true;
-    fetch(`${WEB}/api/blog/ultimos`).then(r => r.ok ? r.json() : null).then(d => { ultimo = d?.articulos?.[0] || null; poner(true); }).catch(() => {});
+    fetch(`${WEB}/api/blog/ultimos`).then(r => r.ok ? r.json() : null).then(d => { articulos = d?.articulos || []; poner(true); }).catch(() => { articulos = []; poner(true); });
+  }
+  function dibujar(caja) {
+    const lista = articulos || [];
+    caja.innerHTML = `<div class="pbc-cab"><h3>Blog de ProPymes</h3><a href="${WEB}/blog" target="_blank" rel="noopener">Ver todo ›</a></div>` +
+      (lista.length ? `<div class="pbc-fila">${lista.map(a => `<a class="pbc-art" href="${esc(a.url)}" target="_blank" rel="noopener"><span class="pbc-img" style="background-image:url('${esc(a.portada)}')"></span><span class="pbc-txt"><small>${esc(fecha(a.fecha))}</small><b>${esc(a.titulo)}</b></span></a>`).join("")}</div>` +
+        `<div class="pbc-puntos">${lista.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>`
+      : `<div class="pbc-fila"><a class="pbc-art" href="${WEB}/blog" target="_blank" rel="noopener"><span class="pbc-txt"><b>Novedades fiscales, plazos y consejos para su empresa</b></span></a></div>`);
+    const fila = caja.querySelector(".pbc-fila"), puntos = caja.querySelectorAll(".pbc-puntos i");
+    if (fila && puntos.length) fila.addEventListener("scroll", () => {
+      const ancho = fila.firstElementChild?.getBoundingClientRect().width || 1, i = Math.round(fila.scrollLeft / (ancho + 12));
+      puntos.forEach((p, k) => p.classList.toggle("on", k === Math.min(i, puntos.length - 1)));
+    }, { passive: true });
   }
   function poner(refrescar) {
-    if (document.body.classList.contains("pp-molinero")) { document.querySelectorAll(".pp-blog").forEach(n => n.remove()); return; }
-    const ayuda = document.querySelector(".client-help-card:not(.pp-blog)");
-    if (!ayuda || !ayuda.closest("body")) return;
-    let tarjeta = ayuda.nextElementSibling?.classList.contains("pp-blog") ? ayuda.nextElementSibling : null;
-    if (tarjeta && !refrescar) return;
-    const flecha = ayuda.lastElementChild && !ayuda.lastElementChild.classList.contains("c2-txt") ? ayuda.lastElementChild.outerHTML : "<b>→</b>";
-    const html = `<span class="c2-ic">${ICONO}</span><span class="c2-txt"><b>Blog de ProPymes</b><small>${ultimo ? `Nuevo: ${esc(ultimo.titulo)}` : "Novedades fiscales, plazos y consejos para su empresa"}</small></span>${flecha}`;
-    if (!tarjeta) {
-      tarjeta = document.createElement("a");
-      tarjeta.className = "client-help-card pp-blog"; tarjeta.target = "_blank"; tarjeta.rel = "noopener";
-      ayuda.after(tarjeta);
-    }
-    tarjeta.href = ultimo?.url || `${WEB}/blog`;
-    tarjeta.innerHTML = html;
+    if (document.body.classList.contains("pp-molinero")) { document.querySelectorAll(".pp-blog-carrusel").forEach(n => n.remove()); return; }
+    const ayuda = document.querySelector(".client-help-card");
+    if (!ayuda) return;
+    let caja = ayuda.nextElementSibling?.classList.contains("pp-blog-carrusel") ? ayuda.nextElementSibling : null;
+    if (caja && !refrescar) return;
+    if (!caja) { caja = document.createElement("section"); caja.className = "pp-blog-carrusel"; caja.setAttribute("aria-label", "Blog de ProPymes"); ayuda.after(caja); }
+    dibujar(caja);
     pedir();
   }
   new MutationObserver(() => { if (cola) return; cola = true; requestAnimationFrame(() => { cola = false; poner(false); }); })
