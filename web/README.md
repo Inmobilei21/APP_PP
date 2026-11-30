@@ -1,32 +1,38 @@
-# Web de ProPymes Asesores (Wix Headless)
+# Web de ProPymes Asesores (www.propymesasesores.es)
 
-Sitio de Wix **«ProPymes Asesores (web nueva)»** · id `863e167d-fa64-4337-a34e-240bce02c1e8`
-· cliente OAuth `9b3ccce3-8c44-42d5-adda-4c3bfd1b4e0c`.
+Web estática generada en Node y servida desde Railway (servicio **web** del proyecto PP).
+No depende de Wix: el blog y los formularios van a la app del despacho (Asesoría Molinero).
 
-- Dirección provisional: https://headless-evohtvkrczn-alvaro561-1409.wix-site-host.com
-- Panel: https://manage.wix.com/dashboard/863e167d-fa64-4337-a34e-240bce02c1e8
+- `build.mjs` genera `dist/` (páginas, sitemap.xml, robots.txt, llms.txt) a partir de `src/`.
+- `servidor.mjs` sirve `dist/` con las direcciones de la web antigua, redirecciones 301, noindex fuera
+  del dominio, HSTS y el reenvío de formularios (`/api/consulta`).
+- `blog-despacho.mjs` lee cada 5 minutos los artículos publicados en la app del despacho
+  (`GET https://app.asesoriamolinero.es/api/web/blog`) y regenera la web. `src/posts.json` es la copia
+  de respaldo de los artículos antiguos.
 
-La web antigua (Editor clásico, sitio «Propymes Asesores») sigue intacta.
+## Formularios
 
-## Qué sale de Wix y qué está en el código
+Contacto y «Trabaja con nosotros» están en `src/paginas.mjs` y `static/js/formulario.js`. Se envían a
+`/api/consulta`, que los reenvía a `https://app.asesoriamolinero.es/api/web/consulta` con la cabecera
+`X-Web-Clave` (variable `WEB_ADJUNTOS_CLAVE`, la misma en el servicio APP.AM). Allí aparecen en
+Gestión › Web › Consultas con aviso al móvil; los documentos adjuntos van al servidor de archivos.
 
-| Parte | Dónde se cambia |
-|---|---|
-| Artículos del blog | Panel de Wix → Blog (la web los lee solos) |
-| Formularios «Contacto» y «Trabaja con nosotros» (campos, mensaje de gracias, avisos por correo) | Panel de Wix → Formularios |
-| Textos, servicios, diseño | `src/` (datos, plantilla, páginas) y `static/` (css, js) |
-| Imágenes | Wix Media del sitio nuevo (`MEDIA` en `src/datos.mjs`) |
+## Blog
 
-## Generar y revisar
+Se escribe, se corrige (a mano o pidiendo cambios a la IA) y se publica en la app del despacho,
+Gestión › Web › Blog. Cada lunes una tarea programada deja un borrador nuevo y llega un aviso.
 
-```bash
-node web/build.mjs          # web/dist, con las imágenes locales (para revisar)
-node web/build.mjs --wix    # además web/wix/web.zip, con las imágenes de Wix Media
+## Citas
+
+Cal.com (`cal.com/propymesasesores/primera-consulta`), integrado en Contacto (`static/js/cita.js`).
+Las reservas avisan a la app del despacho por el webhook `/api/citas/calcom` de APP.AM.
+
+## Variables (Railway, servicio web)
+
+- `WEB_ADJUNTOS_CLAVE`: clave compartida con APP.AM.
+- `DESPACHO_URL` (opcional): por defecto `https://app.asesoriamolinero.es`.
+- `BLOG_DESPACHO=no` desactiva la lectura del blog (se usa `src/posts.json`).
+
 ```
-
-## Publicar
-
-1. Subir `web/wix/web.zip` a Wix Media del sitio (o los archivos cambiados con `UploadHeadlessWebsiteFiles`).
-2. `ExecuteWixAPI`: `generate-file-download-url` del zip → `fetch` → `wix.unzip` → `wix.multipart` → POST
-   `headless-business/<siteId>/drop`.
-3. `wix.headless.modules.install({ siteId, clientId, solutions: ["blog", "forms"] })` (los módulos `/js/wix/`).
+node build.mjs && PORT=8080 node servidor.mjs
+```

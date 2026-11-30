@@ -28,7 +28,7 @@ export function cargarPosts(archivo = join(RAIZ, "src", "posts.json")) {
       slug: p.slugViejo, tituloSeo: p.tituloSeo || "", title: p.title.replace(/^[^\p{L}\p{N}¿¡]+/u, "").trim(), html: subirTitulos(p.html),
       excerpt: resumen ? `${resumen}…` : "", descripcion: resumen.length > 155 ? resumen.slice(0, 152).replace(/\s+\S*$/, "") + "…" : resumen,
       dateISO: p.fecha, dateLabel: fechaCorta(p.fecha), updatedISO: p.editado || p.fecha, minutos: Math.max(1, Math.round(palabras / 200)),
-      coverUrl: p.cover ? `${p.cover}/v1/fill/w_1200,h_630,al_c,q_80,enc_auto/portada.jpg` : "", coverAlt: p.title,
+      coverUrl: !p.cover ? "" : /^https:\/\/static\.wixstatic\.com\/media\//.test(p.cover) ? `${p.cover}/v1/fill/w_1200,h_630,al_c,q_80,enc_auto/portada.jpg` : p.cover, coverAlt: p.title,
     };
   }).sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 }

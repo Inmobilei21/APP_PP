@@ -1,5 +1,5 @@
 // Contenido de cada página.
-import { EMPRESA as E, SERVICIOS, PASOS, WIX } from "./datos.mjs";
+import { EMPRESA as E, SERVICIOS, PASOS } from "./datos.mjs";
 import { R } from "./rutas.mjs";
 import { icono, WHATSAPP } from "./iconos.mjs";
 import { esc, cabeceraPagina } from "./plantilla.mjs";
@@ -299,6 +299,48 @@ export function articulo(p, otros = []) {
 </article>`;
 }
 
+// ------------------------------------------------------------------ Formularios (sin Wix)
+// Se envían a /api/consulta (servidor.mjs), que los hace llegar a la app del despacho con aviso al móvil.
+const campo = (id, etiqueta, control, { obligatorio = false, ayuda = "" } = {}) =>
+  `<div class="campo"><label for="${id}">${etiqueta}${obligatorio ? ' <span class="req" aria-hidden="true">*</span>' : ""}</label>${control}${ayuda ? `<p class="ayuda">${ayuda}</p>` : ""}<p class="err" data-err="${id}" hidden></p></div>`;
+const entrada = (id, nombre, tipo, extra = "") => `<input id="${id}" name="${nombre}" type="${tipo}"${extra}>`;
+const opciones = (lista, vacia) => `<option value="">${vacia}</option>${lista.map(o => `<option>${esc(o)}</option>`).join("")}`;
+const ADJUNTOS = (titulo, texto, formatos) => `<div class="adjuntos">
+  <div class="adj-cab">${icono("clip")}<div><p class="adj-tit">${titulo}</p><p class="adj-txt">${texto}</p></div></div>
+  <label class="adj-zona"><input type="file" multiple data-adj accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.doc,.docx,.xls,.xlsx,image/*,application/pdf">
+  <span><b>Elegir archivos</b> o arrástrelos aquí</span><small>${formatos}</small></label>
+  <ul class="adj-lista"></ul><p class="err adj-err" hidden></p></div>`;
+const PRIVACIDAD = id => `<div class="campo"><label class="campo-check"><input type="checkbox" id="${id}" name="privacidad" required><span>He leído y acepto la <a href="${R.privacidad}" target="_blank">política de privacidad</a> <span class="req" aria-hidden="true">*</span></span></label><p class="err" data-err="${id}" hidden></p></div>`;
+const TRAMPA = '<div class="campo-trampa" aria-hidden="true"><label>No rellene este campo<input name="web" tabindex="-1" autocomplete="off"></label></div>';
+
+function formContacto() {
+  return `<form class="form" data-consulta="contacto" novalidate>
+  ${campo("c-nombre", "Nombre", entrada("c-nombre", "nombre", "text", ' autocomplete="name" placeholder="Su nombre" required maxlength="120"'), { obligatorio: true })}
+  ${campo("c-email", "Correo electrónico", entrada("c-email", "email", "email", ' autocomplete="email" placeholder="su@correo.es" required maxlength="160"'), { obligatorio: true })}
+  ${campo("c-telefono", "Teléfono", entrada("c-telefono", "telefono", "tel", ' autocomplete="tel" placeholder="Opcional" maxlength="40"'))}
+  ${campo("c-empresa", "Empresa", entrada("c-empresa", "empresa", "text", ' autocomplete="organization" placeholder="Opcional" maxlength="160"'))}
+  ${campo("c-servicio", "Servicio", `<select id="c-servicio" name="servicio" required>${opciones([...SERVICIOS.map(s => s.nombre), "Otra consulta"], "Elija una opción")}</select>`, { obligatorio: true })}
+  ${campo("c-mensaje", "Mensaje", '<textarea id="c-mensaje" name="mensaje" required maxlength="6000" placeholder="Cuéntenos en qué podemos ayudarle"></textarea>', { obligatorio: true })}
+  ${ADJUNTOS("¿Nos adelanta la documentación?", "Adjunte facturas, nóminas, escrituras o esa carta de Hacienda que le preocupa: llegaremos a la primera conversación con su caso ya estudiado.", "Opcional · PDF, fotos, Word o Excel · hasta 5 archivos y 20 MB")}
+  ${PRIVACIDAD("c-privacidad")}${TRAMPA}
+  <p class="form-err" data-form-err hidden></p>
+  <button class="btn btn-arena" type="submit">Enviar consulta</button>
+</form>`;
+}
+function formCandidatura() {
+  return `<form class="form" data-consulta="candidatura" novalidate>
+  ${campo("t-nombre", "Nombre y apellidos", entrada("t-nombre", "nombre", "text", ' autocomplete="name" required maxlength="120"'), { obligatorio: true })}
+  ${campo("t-email", "Correo electrónico", entrada("t-email", "email", "email", ' autocomplete="email" placeholder="su@correo.es" required maxlength="160"'), { obligatorio: true })}
+  ${campo("t-telefono", "Teléfono", entrada("t-telefono", "telefono", "tel", ' autocomplete="tel" maxlength="40"'))}
+  ${campo("t-area", "Área que le interesa", `<select id="t-area" name="servicio">${opciones(["Fiscal y contable", "Laboral", "Jurídico", "Auditoría", "Administración", "Prácticas", "Cualquiera"], "Elija una opción")}</select>`)}
+  ${campo("t-mensaje", "Cuéntenos sobre usted", '<textarea id="t-mensaje" name="mensaje" maxlength="6000" placeholder="Formación, experiencia y qué busca"></textarea>')}
+  ${ADJUNTOS("Adjunte su currículum", "En PDF o Word. Si quiere, añada también cartas de recomendación o certificados.", "PDF o Word · hasta 5 archivos y 20 MB")}
+  ${PRIVACIDAD("t-privacidad")}${TRAMPA}
+  <p class="form-err" data-form-err hidden></p>
+  <button class="btn btn-arena" type="submit">Enviar candidatura</button>
+</form>`;
+}
+
 // ------------------------------------------------------------------ Contacto
 export function contacto() {
   return `${cabeceraPagina({ eyebrow: "Contacto", titulo: "Hablemos de su empresa", texto: "Cuéntenos qué necesita y le contestamos en menos de 24 horas laborables. Si lo prefiere, llámenos o escríbanos por WhatsApp." })}
@@ -315,7 +357,7 @@ export function contacto() {
     </div>
     <div class="caja-form">
       <h2 class="h-peq">Envíenos su consulta</h2>
-      <form class="form" data-form="${WIX.formContacto}" data-adjuntos novalidate><p class="estado">Cargando el formulario…</p></form>
+      ${formContacto()}
     </div>
   </div>
 </section>
@@ -340,11 +382,11 @@ export function trabajo() {
         <li>${icono("personas")}<div><h3>Buen equipo</h3><p>Un despacho cercano, donde se comparte el conocimiento.</p></div></li>
         <li>${icono("nube")}<div><h3>Herramientas actuales</h3><p>Área de cliente, app y procesos digitales.</p></div></li>
       </ul>
-      <p class="nota">Puede enviarnos su currículum en PDF a <a href="mailto:${E.email}?subject=${encodeURIComponent("Candidatura")}">${E.email}</a> indicando su nombre en el asunto.</p>
+      <p class="nota">También puede enviarnos su currículum a <a href="mailto:${E.email}?subject=${encodeURIComponent("Candidatura")}">${E.email}</a> indicando su nombre en el asunto.</p>
     </div>
     <div class="caja-form">
       <h2 class="h-peq">Envíenos su candidatura</h2>
-      <form class="form" data-form="${WIX.formTrabajo}" novalidate><p class="estado">Cargando el formulario…</p></form>
+      ${formCandidatura()}
     </div>
   </div>
 </section>
@@ -433,7 +475,7 @@ ${titular}
 <h2>Cuánto tiempo los conservamos</h2>
 <p>Las consultas, durante el tiempo necesario para atenderlas y un máximo de un año si no se convierten en una relación profesional. Las candidaturas, un año. Los datos de clientes, mientras dure la relación y, después, durante los plazos legales de conservación.</p>
 <h2>A quién se comunican</h2>
-<p>No cedemos sus datos a terceros salvo obligación legal. Contamos con proveedores que nos prestan servicios (alojamiento web en Railway, formularios de Wix.com y reserva de citas con Cal.com) con las garantías que exige el Reglamento General de Protección de Datos, incluidas las transferencias internacionales con cláusulas contractuales tipo.</p>
+<p>No cedemos sus datos a terceros salvo obligación legal. Contamos con proveedores que nos prestan servicios (alojamiento de la web y de nuestra aplicación en Railway, almacenamiento de documentos en nuestro propio servidor y reserva de citas con Cal.com) con las garantías que exige el Reglamento General de Protección de Datos, incluidas las transferencias internacionales con cláusulas contractuales tipo.</p>
 <h2>Sus derechos</h2>
 <p>Puede ejercer sus derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad escribiendo a <a href="mailto:${E.email}">${E.email}</a> o en nuestra dirección postal, indicando el derecho que ejerce. Si considera que no hemos atendido correctamente su solicitud, puede reclamar ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es" target="_blank" rel="noopener">www.aepd.es</a>).</p>`);
 

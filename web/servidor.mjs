@@ -7,18 +7,6 @@ import { dirname, join, normalize, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "dist");
-// Los formularios usan los módulos de Wix Headless (/js/wix/…), que Wix instala en el sitio «ProPymes Asesores (web nueva)».
-const WIX_SITIO = process.env.WIX_SITIO || "https://headless-evohtvkrczn-alvaro561-1409.wix-site-host.com";
-const modulos = new Map();
-async function moduloWix(ruta) {
-  const c = modulos.get(ruta);
-  if (c && Date.now() - c.at < 3600e3) return c.body;
-  const r = await fetch(WIX_SITIO + ruta);
-  if (!r.ok) return c?.body ?? null;
-  const body = Buffer.from(await r.arrayBuffer());
-  modulos.set(ruta, { at: Date.now(), body });
-  return body;
-}
 const TIPOS = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
   ".jpg": "image/jpeg", ".webp": "image/webp", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
 
@@ -57,8 +45,8 @@ async function archivo(ruta) {
   return null;
 }
 
-// Documentos adjuntos del formulario de contacto: se reenvían a la app del despacho (Asesoría Molinero),
-// que los guarda en «CONSULTAS WEB» y avisa al equipo. Clave compartida: WEB_ADJUNTOS_CLAVE.
+// Formularios de contacto y de candidaturas (con sus documentos): se reenvían a la app del despacho
+// (Asesoría Molinero, Gestión › Web), que los guarda y avisa al equipo. Clave compartida: WEB_ADJUNTOS_CLAVE.
 const DESPACHO = (process.env.DESPACHO_URL || "https://app.asesoriamolinero.es").replace(/\/+$/, "");
 const MAX_CUERPO = 30 * 1024 * 1024;
 const envios = new Map();   // ip → [instantes] (como mucho 6 envíos por hora)
@@ -69,22 +57,25 @@ function limiteIp(ip) {
   if (envios.size > 5000) envios.clear();
   return true;
 }
-async function adjuntos(req, res) {
+async function consulta(req, res) {
   const responder = (s, b) => res.writeHead(s, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(b));
   if (req.method !== "POST") return responder(405, { error: "Solo POST" });
-  if (!process.env.WEB_ADJUNTOS_CLAVE) return responder(503, { error: "Envío de documentos no disponible" });
+  if (!process.env.WEB_ADJUNTOS_CLAVE) return responder(503, { error: "El formulario no está disponible ahora mismo." });
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   if (!limiteIp(ip)) return responder(429, { error: "Demasiados envíos. Inténtelo dentro de un rato." });
   const trozos = []; let tam = 0;
   for await (const c of req) { tam += c.length; if (tam > MAX_CUERPO) return responder(413, { error: "Los archivos superan los 20 MB en total." }); trozos.push(c); }
+  let cuerpo;
+  try { cuerpo = JSON.parse(Buffer.concat(trozos).toString("utf8")); } catch { return responder(400, { error: "Datos no válidos." }); }
+  if (cuerpo.web) return responder(201, { ok: true });   // campo trampa relleno: un robot
   try {
-    const r = await fetch(`${DESPACHO}/api/web/adjuntos`, { method: "POST", body: Buffer.concat(trozos),
+    const r = await fetch(`${DESPACHO}/api/web/consulta`, { method: "POST", body: JSON.stringify(cuerpo),
       headers: { "Content-Type": "application/json", "X-Web-Clave": process.env.WEB_ADJUNTOS_CLAVE }, signal: AbortSignal.timeout(90e3) });
     const datos = await r.json().catch(() => ({}));
-    responder(r.status, r.ok ? { ok: true, archivos: datos.archivos || [] } : { error: datos.error || "No se pudieron enviar los documentos." });
+    responder(r.status, r.ok ? { ok: true, archivos: datos.archivos || [] } : { error: datos.error || "No se pudo enviar el formulario." });
   } catch (e) {
-    console.warn("Adjuntos:", e.message);
-    responder(502, { error: "No se pudieron enviar los documentos." });
+    console.warn("Formulario:", e.message);
+    responder(502, { error: "No se pudo enviar el formulario." });
   }
 }
 
@@ -106,11 +97,7 @@ export function crearServidor() {
       res.writeHead(301, { Location: encodeURI(destino) + query, "Cache-Control": "public, max-age=86400" }).end();
       return;
     }
-    if (ruta === "/api/adjuntos") { await adjuntos(req, res); return; }
-    if (ruta.startsWith("/js/wix/") && /^[\w./-]+\.js$/.test(ruta) && !ruta.includes("..")) {
-      const body = await moduloWix(ruta).catch(() => null);
-      if (body) { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" }).end(body); return; }
-    }
+    if (ruta === "/api/consulta") { await consulta(req, res); return; }
     const f = await archivo(ruta === "/" ? "index.html" : ruta);
     if (!f) {
       const pagina404 = await readFile(join(DIST, "404")).catch(() => "Página no encontrada");
@@ -131,10 +118,10 @@ export function crearServidor() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT) || 8080;
   crearServidor().listen(port, () => console.log(`Web de ProPymes en http://localhost:${port}`));
-  // Blog en vivo desde Wix (si falla, se queda la versión generada con src/posts.json).
-  if (process.env.BLOG_WIX !== "no") {
-    const { actualizarBlog } = await import("./blog-wix.mjs");
-    const ciclo = () => actualizarBlog().then(n => console.log(`Blog actualizado desde Wix: ${n} artículos`)).catch(e => console.warn("Blog de Wix:", e.message));
-    ciclo(); setInterval(ciclo, 30 * 60e3);
+  // Blog en vivo desde la app del despacho (si falla, se queda la versión generada con src/posts.json).
+  if (process.env.BLOG_DESPACHO !== "no") {
+    const { actualizarBlog } = await import("./blog-despacho.mjs");
+    const ciclo = () => actualizarBlog().then(r => r.cambios && console.log(`Blog actualizado desde la app del despacho: ${r.n} artículos`)).catch(e => console.warn("Blog:", e.message));
+    ciclo(); setInterval(ciclo, 5 * 60e3);
   }
 }

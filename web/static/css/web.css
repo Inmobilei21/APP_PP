@@ -283,6 +283,7 @@ p{margin:0 0 1em}
 .adj-peso{color:var(--muted);font-size:.8rem}
 .adj-quitar{width:28px;height:28px;border:0;border-radius:50%;background:var(--cream);color:var(--navy);font-size:1.1rem;line-height:1;cursor:pointer}
 .adj-quitar:hover{background:var(--sand-2)}
+.campo-trampa{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .adj-estado{margin-top:10px;font-size:.92rem;color:var(--muted)}
 .adj-estado.ok{color:#1f7a4d}
 .adj-estado.mal{color:#b42318}
