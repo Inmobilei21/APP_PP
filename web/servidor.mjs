@@ -47,6 +47,37 @@ async function archivo(ruta) {
   return null;
 }
 
+// Documentos adjuntos del formulario de contacto: se reenvían a la app del despacho (Asesoría Molinero),
+// que los guarda en «CONSULTAS WEB» y avisa al equipo. Clave compartida: WEB_ADJUNTOS_CLAVE.
+const DESPACHO = (process.env.DESPACHO_URL || "https://app.asesoriamolinero.es").replace(/\/+$/, "");
+const MAX_CUERPO = 30 * 1024 * 1024;
+const envios = new Map();   // ip → [instantes] (como mucho 6 envíos por hora)
+function limiteIp(ip) {
+  const ahora = Date.now(), lista = (envios.get(ip) || []).filter(t => ahora - t < 3600e3);
+  if (lista.length >= 6) return false;
+  lista.push(ahora); envios.set(ip, lista);
+  if (envios.size > 5000) envios.clear();
+  return true;
+}
+async function adjuntos(req, res) {
+  const responder = (s, b) => res.writeHead(s, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(b));
+  if (req.method !== "POST") return responder(405, { error: "Solo POST" });
+  if (!process.env.WEB_ADJUNTOS_CLAVE) return responder(503, { error: "Envío de documentos no disponible" });
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  if (!limiteIp(ip)) return responder(429, { error: "Demasiados envíos. Inténtelo dentro de un rato." });
+  const trozos = []; let tam = 0;
+  for await (const c of req) { tam += c.length; if (tam > MAX_CUERPO) return responder(413, { error: "Los archivos superan los 20 MB en total." }); trozos.push(c); }
+  try {
+    const r = await fetch(`${DESPACHO}/api/web/adjuntos`, { method: "POST", body: Buffer.concat(trozos),
+      headers: { "Content-Type": "application/json", "X-Web-Clave": process.env.WEB_ADJUNTOS_CLAVE }, signal: AbortSignal.timeout(90e3) });
+    const datos = await r.json().catch(() => ({}));
+    responder(r.status, r.ok ? { ok: true, archivos: datos.archivos || [] } : { error: datos.error || "No se pudieron enviar los documentos." });
+  } catch (e) {
+    console.warn("Adjuntos:", e.message);
+    responder(502, { error: "No se pudieron enviar los documentos." });
+  }
+}
+
 // Dominio definitivo. En cualquier otra dirección (la provisional de Railway) se pide a Google que no indexe.
 const DOMINIO = "www.propymesasesores.es";
 
@@ -64,6 +95,7 @@ export function crearServidor() {
       res.writeHead(301, { Location: encodeURI(destino) + query, "Cache-Control": "public, max-age=86400" }).end();
       return;
     }
+    if (ruta === "/api/adjuntos") { await adjuntos(req, res); return; }
     if (ruta.startsWith("/js/wix/") && /^[\w./-]+\.js$/.test(ruta) && !ruta.includes("..")) {
       const body = await moduloWix(ruta).catch(() => null);
       if (body) { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" }).end(body); return; }

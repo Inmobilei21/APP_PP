@@ -303,7 +303,7 @@ export function contacto() {
     </div>
     <div class="caja-form">
       <h2 class="h-peq">Envíenos su consulta</h2>
-      <form class="form" data-form="${WIX.formContacto}" novalidate><p class="estado">Cargando el formulario…</p></form>
+      <form class="form" data-form="${WIX.formContacto}" data-adjuntos novalidate><p class="estado">Cargando el formulario…</p></form>
     </div>
   </div>
 </section>
@@ -413,7 +413,7 @@ export const privacidad = () => legal("Política de privacidad", `
 ${titular}
 <h2>Qué datos tratamos y para qué</h2>
 <ul>
-<li><b>Formulario de contacto, correo, teléfono y WhatsApp:</b> nombre, datos de contacto y el contenido de su consulta, para responderle y, si lo solicita, preparar una propuesta. Base legal: su consentimiento y la aplicación de medidas precontractuales.</li>
+<li><b>Formulario de contacto, correo, teléfono y WhatsApp:</b> nombre, datos de contacto y el contenido de su consulta, para responderle y, si lo solicita, preparar una propuesta. Si adjunta documentos, los usamos solo para estudiar su consulta y, si no llega a ser cliente, los eliminamos en el plazo indicado más abajo. Base legal: su consentimiento y la aplicación de medidas precontractuales.</li>
 <li><b>Reserva de citas:</b> nombre, correo, teléfono y el motivo que indique, para gestionar su cita y enviarle la confirmación y los recordatorios. Base legal: su consentimiento y la aplicación de medidas precontractuales.</li>
 <li><b>Candidaturas (Trabaja con nosotros):</b> datos de contacto y la información profesional que nos envíe, para valorar su candidatura en procesos de selección. Base legal: su consentimiento.</li>
 <li><b>Clientes:</b> los datos necesarios para prestar los servicios contratados y cumplir nuestras obligaciones legales. El área de cliente y la app tienen su propia política de privacidad, disponible en <a href="${E.areaCliente}/privacidad.html" target="_blank" rel="noopener">app.propymesasesores.es/privacidad.html</a>.</li>
