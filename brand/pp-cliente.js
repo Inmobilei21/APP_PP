@@ -316,3 +316,60 @@
     textsQueued = true; requestAnimationFrame(() => { textsQueued = false; molineroTexts(); });
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 })();
+
+/* PP · Inicio del área de cliente: tarjeta «Blog de ProPymes» debajo de «¿Necesitas algo?», con el último
+   artículo publicado en www.propymesasesores.es (lo da la web en /api/blog/ultimos). */
+(() => {
+  const WEB = "https://www.propymesasesores.es";
+  const ICONO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V19a1 1 0 0 0 1 1 2 2 0 0 0 2-2V9h-3"/><path d="M18 20H6a2 2 0 0 1-2-2V5.5"/><path d="M8 8h5M8 11.5h5M8 15h3"/></svg>';
+  const est = document.createElement("style");
+  est.textContent = "a.client-help-card.pp-blog{margin-top:12px;text-decoration:none;color:inherit}a.client-help-card.pp-blog .c2-ic{background:#e9eef6!important;color:#14345c!important}" +
+    "a.client-help-card.pp-blog small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}";
+  document.head.appendChild(est);
+  let ultimo = null, pedido = false, cola = false;
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  function pedir() {
+    if (pedido) return; pedido = true;
+    fetch(`${WEB}/api/blog/ultimos`).then(r => r.ok ? r.json() : null).then(d => { ultimo = d?.articulos?.[0] || null; poner(true); }).catch(() => {});
+  }
+  function poner(refrescar) {
+    if (document.body.classList.contains("pp-molinero")) { document.querySelectorAll(".pp-blog").forEach(n => n.remove()); return; }
+    const ayuda = document.querySelector(".client-help-card:not(.pp-blog)");
+    if (!ayuda || !ayuda.closest("body")) return;
+    let tarjeta = ayuda.nextElementSibling?.classList.contains("pp-blog") ? ayuda.nextElementSibling : null;
+    if (tarjeta && !refrescar) return;
+    const flecha = ayuda.lastElementChild && !ayuda.lastElementChild.classList.contains("c2-txt") ? ayuda.lastElementChild.outerHTML : "<b>→</b>";
+    const html = `<span class="c2-ic">${ICONO}</span><span class="c2-txt"><b>Blog de ProPymes</b><small>${ultimo ? `Nuevo: ${esc(ultimo.titulo)}` : "Novedades fiscales, plazos y consejos para su empresa"}</small></span>${flecha}`;
+    if (!tarjeta) {
+      tarjeta = document.createElement("a");
+      tarjeta.className = "client-help-card pp-blog"; tarjeta.target = "_blank"; tarjeta.rel = "noopener";
+      ayuda.after(tarjeta);
+    }
+    tarjeta.href = ultimo?.url || `${WEB}/blog`;
+    tarjeta.innerHTML = html;
+    pedir();
+  }
+  new MutationObserver(() => { if (cola) return; cola = true; requestAnimationFrame(() => { cola = false; poner(false); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  poner(false);
+})();
+
+/* PP · Barra inferior del móvil (y etiqueta DEMO) siempre pegada abajo. En el iPhone, al volver del teclado o de
+   segundo plano, la zona visible puede quedar más alta que la que usa la página para lo «fijo» y la barra se ve a
+   media pantalla: se compensa la diferencia (sin efecto cuando todo está bien). */
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const raiz = document.documentElement;
+  const est = document.createElement("style");
+  est.textContent = "html body > .c2-nav,html body .pp-demo-ribbon{translate:0 var(--pp-barra-ajuste,0px)}";
+  document.head.appendChild(est);
+  const ajustar = () => {
+    const hueco = Math.round(vv.height + vv.offsetTop - window.innerHeight);
+    raiz.style.setProperty("--pp-barra-ajuste", (hueco > 4 && hueco < 700 ? hueco : 0) + "px");
+  };
+  vv.addEventListener("resize", ajustar); vv.addEventListener("scroll", ajustar);
+  window.addEventListener("resize", ajustar); window.addEventListener("pageshow", ajustar); window.addEventListener("orientationchange", () => setTimeout(ajustar, 300));
+  document.addEventListener("visibilitychange", () => setTimeout(ajustar, 100));
+  document.addEventListener("focusout", () => setTimeout(ajustar, 350));
+  ajustar();
+})();

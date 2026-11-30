@@ -99,6 +99,11 @@ export function crearServidor() {
       return;
     }
     if (ruta === "/api/consulta") { await consulta(req, res); return; }
+    if (ruta === "/api/blog/ultimos") {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" })
+        .end(JSON.stringify({ articulos: globalThis.blogUltimos || [] }));
+      return;
+    }
     // La app del despacho avisa al publicar o retirar un artículo: el blog se actualiza al momento.
     if (ruta === "/api/blog/actualizar" && req.method === "POST") {
       if (!process.env.WEB_ADJUNTOS_CLAVE || req.headers["x-web-clave"] !== process.env.WEB_ADJUNTOS_CLAVE) { res.writeHead(401).end(); return; }

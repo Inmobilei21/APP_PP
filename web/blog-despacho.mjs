@@ -19,6 +19,9 @@ export async function actualizarBlog() {
   if (!articulos.length) throw new Error("la app no devolvió artículos: se mantiene la versión anterior");
   const lista = articulos.map(a => ({ title: a.titulo, tituloSeo: a.tituloSeo || "", slugViejo: a.slug, fecha: a.publicado,
     editado: a.editado || a.publicado, excerpt: a.extracto, cover: a.portada || "", html: a.html }));
+  // Últimos artículos para la app de clientes (tarjeta «Blog» en el inicio): GET /api/blog/ultimos
+  globalThis.blogUltimos = lista.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 3)
+    .map(p => ({ titulo: p.title, fecha: p.fecha, url: `https://www.propymesasesores.es/post/${encodeURI(p.slugViejo)}` }));
   const firma = JSON.stringify(lista);
   if (firma === ultima) return { n: lista.length, cambios: false };
   ultima = firma;
