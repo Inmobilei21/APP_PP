@@ -96,4 +96,46 @@
   document.addEventListener("click", event => {
     if (event.target.closest?.(".logout-button, .s2-salir, .cd2-salir")) desactivar();
   }, true);
+
+  // ------------------------------------------------------------ PDF compartidos desde otras apps
+  // iPhone: «Compartir → ProPymes» / «Abrir con» copia el PDF a la app y llega como appUrlOpen (file://…).
+  // Android: lo recoge el plugin propio «Compartido» (MainActivity). En los dos casos se lee con
+  // Filesystem y se abre la ventana «Enviar documentación» de pp-cliente.js en cuanto se ve el área de cliente.
+  const FS = Cap.Plugins?.Filesystem, AppP = Cap.Plugins?.App, Compartido = Cap.Plugins?.Compartido;
+  const cola = [];
+  const nombreDe = url => { try { return decodeURIComponent(url.split("?")[0].split("/").pop()) || "documento.pdf"; } catch { return "documento.pdf"; } };
+  async function leer({ path, name, type }) {
+    const r = await FS.readFile({ path });
+    if (r.data instanceof Blob) return new File([r.data], name, { type: type || "application/pdf" });
+    const bin = atob(r.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], name, { type: type || "application/pdf" });
+  }
+  let entregando = false;
+  async function entregar() {
+    if (entregando || !cola.length) return;
+    // Espera a que el cliente haya entrado (y, en la demo, haya puesto el nombre de empresa).
+    const listo = () => document.body.classList.contains("client-preview-mode") && !document.querySelector(".pp-demo-modal") && typeof window.ppRecibirDocumentos === "function";
+    if (!listo()) { setTimeout(entregar, 700); return; }
+    entregando = true;
+    const archivos = cola.splice(0), files = [];
+    for (const a of archivos) { try { files.push(await leer(a)); } catch {} }
+    entregando = false;
+    if (files.length) window.ppRecibirDocumentos(files);
+    else window.alert?.("No se pudo abrir el documento compartido. Prueba con «Subir documento».");
+  }
+  const recibirUrl = url => {
+    if (typeof url !== "string" || !url.startsWith("file:")) return;
+    cola.push({ path: url, name: nombreDe(url), type: /\.pdf$/i.test(url) ? "application/pdf" : "" });
+    entregar();
+  };
+  if (FS && AppP) {
+    AppP.addListener("appUrlOpen", e => recibirUrl(e?.url));
+    AppP.getLaunchUrl?.().then(r => recibirUrl(r?.url)).catch(() => {});
+  }
+  if (FS && Compartido) {
+    const revisar = () => Compartido.pendientes().then(r => { (r?.archivos || []).forEach(a => cola.push(a)); entregar(); }).catch(() => {});
+    Compartido.addListener("recibido", revisar);
+    revisar();
+  }
 })();

@@ -153,6 +153,13 @@
       if (document.querySelector(".client-fiscal-overlay")) renderSentSection(); else openClientFiscalArea();
     });
   }
+  // La app nativa (pp-app-nativa.js) entrega aquí los PDF compartidos desde otras apps.
+  window.ppRecibirDocumentos = files => {
+    const pdf = files.filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+    if (!pdf.length) return toast("Solo se pueden enviar archivos PDF");
+    if (!document.querySelector(".client-fiscal-overlay")) openClientFiscalArea();
+    sendDialog(pdf);
+  };
   function toast(text) {
     const t = document.createElement("div"); t.className = "pp-toast"; t.textContent = text; document.body.appendChild(t);
     setTimeout(() => t.classList.add("on"), 20); setTimeout(() => { t.classList.remove("on"); setTimeout(() => t.remove(), 300); }, 2600);

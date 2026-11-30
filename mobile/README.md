@@ -8,6 +8,9 @@ los cambios de la web llegan a la app sin publicar una versión nueva. La app a�
 - **Notificaciones nativas** (Apple y Google) con los mismos avisos que las notificaciones web
   (mensajes, tareas, recordatorios…), activables en «Mi cuenta → Notificaciones».
 - Página propia de «Sin conexión» (`www/sin-conexion.html`).
+- **Recibir PDF desde otras apps** (WhatsApp, correo, Archivos…) con «Compartir» o «Abrir con»: se abre la
+  ventana «Enviar documentación». iPhone: `CFBundleDocumentTypes` en `Info.plist`; Android: filtros en
+  `AndroidManifest.xml` y el plugin `CompartidoPlugin.java`.
 
 | | |
 |---|---|
