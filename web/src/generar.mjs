@@ -19,7 +19,23 @@ const tituloPost = p => {
 const faqLd = t => ({ "@context": "https://schema.org", "@type": "FAQPage",
   mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
 
+// Portada con el diseño de la marca para los artículos que no tienen foto (SVG generado con el título).
+const escX = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export function portadaSvg(titulo) {
+  const palabras = String(titulo).split(/\s+/), lineas = [];
+  for (const w of palabras) { const u = lineas[lineas.length - 1]; if (u && (u + " " + w).length <= 22) lineas[lineas.length - 1] = u + " " + w; else lineas.push(w); }
+  const l = lineas.slice(0, 4), tam = l.length > 3 ? 58 : 66, y0 = 315 - ((l.length - 1) * tam * 1.15) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14345c"/><stop offset="1" stop-color="#07213d"/></linearGradient></defs>
+<rect width="1200" height="630" fill="url(#f)"/><circle cx="1080" cy="560" r="300" fill="#c9a46e" opacity=".08"/><circle cx="1140" cy="80" r="160" fill="#c9a46e" opacity=".06"/>
+<rect x="160" y="${y0 - tam - 34}" width="70" height="6" rx="3" fill="#c9a46e"/>
+<text x="160" y="${y0 - tam - 50}" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="5" fill="#c9a46e">BLOG · PROPYMES ASESORES</text>
+${l.map((t, i) => `<text x="160" y="${y0 + i * tam * 1.15}" font-family="Georgia, 'Times New Roman', serif" font-size="${tam}" fill="#ffffff">${escX(t)}</text>`).join("\n")}
+<text x="160" y="560" font-family="Helvetica, Arial, sans-serif" font-size="22" fill="#dcc39a">www.propymesasesores.es · Jaén</text></svg>`;
+}
+
 export function listaPaginas(posts = []) {
+  for (const p of posts) if (!p.coverUrl) { p.coverUrl = `/img/portadas/${p.slug}.svg`; p.portadaGenerada = true; }
   const lista = [
     { ruta: R.inicio, activo: "inicio", titulo: "Asesoría en Jaén para pymes y autónomos | ProPymes",
       descripcion: "Asesoría fiscal, contable, laboral y jurídica en Jaén para pymes y autónomos. Oficina en Avda. de Granada. Primera consulta sin compromiso.",
@@ -61,9 +77,9 @@ export function listaPaginas(posts = []) {
   for (const p of posts) {
     const otros = posts.filter(x => x !== p);
     lista.push({ ruta: R.post(p), activo: "blog", tipo: "article", titulo: tituloPost(p), descripcion: p.descripcion,
-      imagen: p.coverUrl, cuerpo: P.articulo(p, otros), prioridad: 0.6, lastmod: p.updatedISO || p.dateISO,
+      imagen: p.portadaGenerada ? "" : p.coverUrl, cuerpo: P.articulo(p, otros), prioridad: 0.6, lastmod: p.updatedISO || p.dateISO,
       jsonLd: { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.descripcion,
-        datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: p.coverUrl || undefined,
+        datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: (!p.portadaGenerada && p.coverUrl) || undefined,
         mainEntityOfPage: `${E.web}${encodeURI(R.post(p))}`,
         author: { "@type": "Organization", name: "Equipo de asesores de ProPymes", url: `${E.web}${encodeURI(R.nosotros)}#equipo`,
           parentOrganization: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web } },
@@ -80,6 +96,7 @@ export function generar({ posts = [], limpias = true, wix = false } = {}) {
   const hoy = new Date().toISOString().slice(0, 10);
   const lista = listaPaginas(posts);
   const out = { "img/iconos.svg": sprite() };
+  for (const p of posts) if (!p.coverUrl || p.portadaGenerada) out[`img/portadas/${p.slug}.svg`] = portadaSvg(p.title);
   for (const p of lista) out[archivo(p.ruta)] = wix ? conMedia(pagina(p)) : pagina(p);
   out["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

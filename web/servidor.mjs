@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "dist");
 const TIPOS = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
-  ".jpg": "image/jpeg", ".webp": "image/webp", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
+  ".jpg": "image/jpeg", ".webp": "image/webp", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon",
+  ".ics": "text/calendar; charset=utf-8", ".pdf": "application/pdf" };
 
 // Direcciones antiguas que ya no existen como página (redirecciones que tenía la web de Wix y páginas retiradas).
 export const REDIRECCIONES = {
