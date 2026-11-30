@@ -64,7 +64,8 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            archive | tail -60
+            archive > "$RUNNER_TEMP/archivar.log" 2>&1 || { tail -80 "$RUNNER_TEMP/archivar.log"; exit 65; }
+          tail -20 "$RUNNER_TEMP/archivar.log"
       - name: Exportar y subir a App Store Connect
         run: |
           set -o pipefail
@@ -84,9 +85,20 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | tail -60
+            > "$RUNNER_TEMP/subir.log" 2>&1 || { tail -80 "$RUNNER_TEMP/subir.log"; exit 65; }
+          tail -20 "$RUNNER_TEMP/subir.log"
           echo "### Subida a App Store Connect: compilación 1.0 (${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
           echo "Aparece en App Store Connect → TestFlight en unos 10–30 minutos, cuando Apple termine de procesarla." >> "$GITHUB_STEP_SUMMARY"
+      # Los registros de Actions no siempre se pueden leer desde fuera: si falla, los errores van también como anotaciones.
+      - name: Errores como anotaciones
+        if: failure()
+        working-directory: ${{ runner.temp }}
+        run: |
+          for f in archivar.log subir.log; do
+            [ -f "$f" ] || continue
+            lineas=$( (grep -E "error|Error|ERROR|fail|No profile|No signing|requires a provisioning|Code Signing" "$f" | grep -v "^\s*$" | tail -25; echo "-- final --"; tail -15 "$f") | cut -c1-400 | awk '{gsub(/%/,"%25"); printf "%s%%0A", $0}')
+            echo "::error title=$f::$lineas"
+          done
       - name: Limpiar
         if: always()
         run: |
