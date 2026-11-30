@@ -4,7 +4,7 @@ import { R } from "./rutas.mjs";
 import { icono, WHATSAPP } from "./iconos.mjs";
 
 export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const V = "1";   // versión de css/js (caché)
+const V = "2";   // versión de css/js (caché)
 
 // ruta: dirección pública de la página («/», «/fiscal», «/post/…»). La canónica es siempre el dominio definitivo.
 export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts = [], claseBody = "", jsonLd = null, indexar = true, tipo = "website", imagen = "" }) {
@@ -71,7 +71,7 @@ function cabecera(activo) {
     </nav>
     <div class="cab-acc">
       <a class="btn btn-linea btn-p" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}<span>Área de cliente</span></a>
-      <a class="btn btn-arena btn-p" href="${R.contacto}#formulario">${icono("calendario")}<span>Pedir cita</span></a>
+      <a class="btn btn-arena btn-p" href="${R.contacto}#cita">${icono("calendario")}<span>Pedir cita</span></a>
       <button class="cab-menu" type="button" aria-expanded="false" aria-controls="menu-movil" aria-label="Abrir menú">${icono("menu")}</button>
     </div>
   </div>
@@ -85,7 +85,7 @@ function cabecera(activo) {
       <a href="${R.contacto}">Contacto</a>
     </nav>
     <div class="movil-acc">
-      <a class="btn btn-arena" href="${R.contacto}#formulario">${icono("calendario")}Pedir cita</a>
+      <a class="btn btn-arena" href="${R.contacto}#cita">${icono("calendario")}Pedir cita</a>
       <a class="btn btn-linea" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}Área de cliente</a>
       <a class="btn btn-linea" href="tel:${E.telefonoLink}">${icono("telefono")}${E.telefono}</a>
     </div>
@@ -99,7 +99,7 @@ function pie() {
     <div class="pie-cta-in">
       <div><p class="eyebrow eyebrow-claro">Hablemos</p><h2>¿Le ayudamos con su empresa?</h2><p>Primera consulta sin compromiso, en la oficina, por teléfono o por videollamada.</p></div>
       <div class="pie-cta-btns">
-        <a class="btn btn-arena" href="${R.contacto}#formulario">${icono("calendario")}Pedir cita</a>
+        <a class="btn btn-arena" href="${R.contacto}#cita">${icono("calendario")}Pedir cita</a>
         <a class="btn btn-claro" href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${WHATSAPP}WhatsApp</a>
       </div>
     </div>

@@ -17,6 +17,8 @@ export const EMPRESA = {
   horario: "Lunes a viernes, de 9:00 a 20:00",
   web: "https://www.propymesasesores.es",
   areaCliente: "https://app.propymesasesores.es",
+  // Reserva de citas (Cal.com: muestra los huecos libres del Google Calendar de la oficina).
+  cita: "https://cal.com/propymesasesores/primera-consulta", calLink: "propymesasesores/primera-consulta",
   mapa: "https://www.google.com/maps/search/?api=1&query=ProPymes+Asesores+Avenida+de+Granada+29+Ja%C3%A9n",
   mapaEmbed: "https://www.google.com/maps?q=Avenida+de+Granada+29,+23003+Ja%C3%A9n&output=embed",
   lema: "Donde hay compromiso, hay éxito",

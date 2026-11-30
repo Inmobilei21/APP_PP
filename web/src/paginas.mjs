@@ -47,7 +47,7 @@ export function inicio(posts = []) {
       <p class="hero-lema">${esc(E.lema)}</p>
       <p class="hero-sub">Llevamos la gestión fiscal, contable, laboral y jurídica de su empresa para que usted dedique su tiempo a lo que de verdad importa: <em>su negocio</em>.</p>
       <div class="hero-btns">
-        <a class="btn btn-arena btn-g" href="${R.contacto}#formulario">${icono("calendario")}Pedir cita</a>
+        <a class="btn btn-arena btn-g" href="${R.contacto}#cita">${icono("calendario")}Pedir cita</a>
         <a class="btn btn-linea btn-g" href="${R.servicios}">Ver servicios ${icono("flecha")}</a>
       </div>
       <ul class="hero-datos">
@@ -290,10 +290,10 @@ export function contacto() {
       <h2 class="h-peq">Otras formas de contactar</h2>
       ${contactoRapido()}
       <p class="hero-horario">${icono("reloj")}${esc(E.horario)}</p>
-      <div class="cita">
+      <a class="cita" href="#cita">
         ${icono("calendario")}
-        <div><h3>Reserve su cita</h3><p>Indique en el formulario el día y la franja que le vienen mejor (oficina, teléfono o videollamada) y se la confirmamos.</p></div>
-      </div>
+        <div><h3>Reserve su cita</h3><p>Elija día y hora en nuestro calendario: primera consulta de 30 minutos, en la oficina o por videollamada.</p></div>
+      </a>
     </div>
     <div class="caja-form">
       <h2 class="h-peq">Envíenos su consulta</h2>
@@ -301,7 +301,14 @@ export function contacto() {
     </div>
   </div>
 </section>
-<section class="sec sec-crema"><div class="sec-in">${mapa()}</div></section>`;
+<section class="sec sec-crema" id="cita">
+  <div class="sec-in">
+    <div class="sec-cab"><p class="eyebrow">Cita previa</p><h2>Reserve su primera consulta</h2>
+      <p>Elija el día y la hora que mejor le vengan. Solo aparecen los huecos libres de nuestra agenda y recibirá la confirmación por correo, con el enlace de videollamada si la prefiere a distancia.</p></div>
+    <div class="cal-reserva" data-cal="${E.calLink}"><p class="estado">Cargando el calendario… Si no aparece, <a href="${E.cita}" target="_blank" rel="noopener">reserve aquí</a>.</p></div>
+  </div>
+</section>
+<section class="sec"><div class="sec-in">${mapa()}</div></section>`;
 }
 
 export function trabajo() {
@@ -373,13 +380,14 @@ ${titular}
 <h2>Qué datos tratamos y para qué</h2>
 <ul>
 <li><b>Formulario de contacto, correo, teléfono y WhatsApp:</b> nombre, datos de contacto y el contenido de su consulta, para responderle y, si lo solicita, preparar una propuesta. Base legal: su consentimiento y la aplicación de medidas precontractuales.</li>
+<li><b>Reserva de citas:</b> nombre, correo, teléfono y el motivo que indique, para gestionar su cita y enviarle la confirmación y los recordatorios. Base legal: su consentimiento y la aplicación de medidas precontractuales.</li>
 <li><b>Candidaturas (Trabaja con nosotros):</b> datos de contacto y la información profesional que nos envíe, para valorar su candidatura en procesos de selección. Base legal: su consentimiento.</li>
 <li><b>Clientes:</b> los datos necesarios para prestar los servicios contratados y cumplir nuestras obligaciones legales. El área de cliente y la app tienen su propia política de privacidad, disponible en <a href="${E.areaCliente}/privacidad.html" target="_blank" rel="noopener">app.propymesasesores.es/privacidad.html</a>.</li>
 </ul>
 <h2>Cuánto tiempo los conservamos</h2>
 <p>Las consultas, durante el tiempo necesario para atenderlas y un máximo de un año si no se convierten en una relación profesional. Las candidaturas, un año. Los datos de clientes, mientras dure la relación y, después, durante los plazos legales de conservación.</p>
 <h2>A quién se comunican</h2>
-<p>No cedemos sus datos a terceros salvo obligación legal. Contamos con proveedores que nos prestan servicios (alojamiento web y formularios de Wix.com) con las garantías que exige el Reglamento General de Protección de Datos, incluidas las transferencias internacionales con cláusulas contractuales tipo.</p>
+<p>No cedemos sus datos a terceros salvo obligación legal. Contamos con proveedores que nos prestan servicios (alojamiento web en Railway, formularios de Wix.com y reserva de citas con Cal.com) con las garantías que exige el Reglamento General de Protección de Datos, incluidas las transferencias internacionales con cláusulas contractuales tipo.</p>
 <h2>Sus derechos</h2>
 <p>Puede ejercer sus derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad escribiendo a <a href="mailto:${E.email}">${E.email}</a> o en nuestra dirección postal, indicando el derecho que ejerce. Si considera que no hemos atendido correctamente su solicitud, puede reclamar ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es" target="_blank" rel="noopener">www.aepd.es</a>).</p>`);
 

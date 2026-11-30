@@ -37,7 +37,7 @@ export function listaPaginas(posts = []) {
       cuerpo: P.blog(posts) },
     { ruta: R.contacto, activo: "contacto", titulo: "Contacto y cita previa en Jaén | ProPymes",
       descripcion: "Contacte con ProPymes en Jaén: 953 24 40 01, WhatsApp, correo o formulario. Avenida de Granada 29. Pida cita sin compromiso.",
-      cuerpo: P.contacto(), scripts: ["/js/formulario.js"], jsonLd: P.ldNegocio },
+      cuerpo: P.contacto(), scripts: ["/js/formulario.js", "/js/cita.js"], jsonLd: P.ldNegocio },
     { ruta: R.trabajo, activo: "trabajo", titulo: "Trabaja con nosotros en Jaén | ProPymes",
       descripcion: "Únase al equipo de ProPymes Asesores en Jaén: asesoría fiscal, contable, laboral y jurídica. Envíenos su candidatura.",
       cuerpo: P.trabajo(), scripts: ["/js/formulario.js"] },

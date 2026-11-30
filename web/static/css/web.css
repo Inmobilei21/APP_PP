@@ -245,10 +245,13 @@ p{margin:0 0 1em}
 .tarjeta-datos>p{color:var(--muted);font-size:.9rem}
 
 /* Contacto y formularios */
-.cita{display:flex;gap:16px;margin-top:28px;padding:22px;border-radius:var(--r);background:var(--cream)}
+.cita{display:flex;color:inherit;text-decoration:none;transition:box-shadow .2s;gap:16px;margin-top:28px;padding:22px;border-radius:var(--r);background:var(--cream)}
 .cita .ic{width:44px;height:44px;padding:10px;border-radius:12px;background:#fff;color:var(--sand-d)}
 .cita h3{font-size:1.15rem;margin-bottom:4px}
 .cita p{margin:0;color:var(--muted);font-size:.94rem}
+.cita:hover{box-shadow:0 6px 20px rgba(7,33,61,.1)}
+.cal-reserva{min-height:640px;margin-top:28px;border-radius:var(--r);background:#fff;overflow:hidden}
+.cal-reserva .estado{padding:28px;margin:0;color:var(--muted)}
 .caja-form{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(22px,3vw,34px);box-shadow:var(--sh)}
 .form{display:grid;gap:16px}
 .campo{display:grid;gap:6px}
