@@ -1,0 +1,94 @@
+# Compila la app de iPhone FIRMADA y la sube a App Store Connect (TestFlight).
+# Se lanza a mano (Actions → «App iPhone · TestFlight» → Run workflow) o al publicar cambios de mobile/ en main.
+# Usa la clave de la API de App Store Connect guardada en los secretos ASC_KEY_ID, ASC_ISSUER_ID y ASC_KEY:
+# con ella Xcode crea solo los certificados y perfiles de la cuenta (firma automática, equipo 474LY5UQ46).
+# Cada compilación lleva un número nuevo (el número de ejecución), que Apple exige distinto en cada subida.
+name: App iPhone · TestFlight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "!mobile/tienda/**", "!mobile/**/*.md", ".github/workflows/app-ios-testflight.yml"]
+
+concurrency:
+  group: app-ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TEAM_ID: 474LY5UQ46
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Comprobar secretos
+        env:
+          HAY_CLAVE: ${{ secrets.ASC_KEY != '' }}
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID; do [ -n "${!v}" ] || { echo "::error::Falta el secreto $v"; exit 1; }; done
+          [ "$HAY_CLAVE" = "true" ] || { echo "::error::Falta el secreto ASC_KEY"; exit 1; }
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Clave de App Store Connect y llavero temporal
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          KC="$RUNNER_TEMP/firma.keychain-db"; PW="$(uuidgen)"
+          security create-keychain -p "$PW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$PW" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s "$KC"
+      - name: Archivar (firmado)
+        working-directory: mobile/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive | tail -60
+      - name: Exportar y subir a App Store Connect
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tail -60
+          echo "### Subida a App Store Connect: compilación 1.0 (${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Aparece en App Store Connect → TestFlight en unos 10–30 minutos, cuando Apple termine de procesarla." >> "$GITHUB_STEP_SUMMARY"
+      - name: Limpiar
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/keys"
+          security delete-keychain "$RUNNER_TEMP/firma.keychain-db" 2>/dev/null || true

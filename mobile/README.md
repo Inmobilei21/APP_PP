@@ -31,8 +31,8 @@ Cada cambio en `mobile/` lanza la compilación en GitHub (pestaña **Actions →
 
 - **Android:** genera `propymes-asesores.apk` (artefacto «propymes-android»), instalable directamente
   en un móvil Android para probar.
-- **iPhone:** comprueba que compila. La versión firmada para TestFlight / App Store se configura
-  cuando la cuenta de Apple Developer esté activa (necesita certificado y perfil de la cuenta).
+- **iPhone:** comprueba que compila (simulador). La versión firmada se sube sola a TestFlight con
+  `.github/workflows/app-ios-testflight.yml` (secretos ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY; firma automática).
 
 En local (necesita Android Studio / Xcode):
 
