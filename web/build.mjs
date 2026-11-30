@@ -1,34 +1,38 @@
-// Genera la web de ProPymes en web/dist (páginas HTML en la raíz + css, js e img).
-//   node web/build.mjs            → web/dist (para revisar en local)
-//   node web/build.mjs --wix      → además web/wix/generar.js: el generador en un solo archivo, que se
-//                                   ejecuta dentro de Wix para subir la web sin mandar cada página.
-// Los módulos de Wix (/js/wix/…) los instala Wix en el sitio: no están aquí.
-import { mkdirSync, rmSync, writeFileSync, cpSync, readFileSync, readdirSync } from "node:fs";
+// Genera la web de ProPymes en web/dist.
+//   node web/build.mjs           → URL iguales a la web antigua (/fiscal, /post/…), para servidor.mjs
+//   node web/build.mjs --html    → archivos .html (alojamiento estático de Wix)
+//   node web/build.mjs --wix     → además, imágenes desde Wix Media
+// Los artículos del blog salen de src/posts.json (se actualiza desde Wix Blog: ver README.md).
+import { mkdirSync, rmSync, writeFileSync, cpSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
 import { generar } from "./src/generar.mjs";
+import { fechaCorta } from "./src/blog.mjs";
 
 const RAIZ = dirname(fileURLToPath(import.meta.url)), DIST = join(RAIZ, "dist");
-rmSync(DIST, { recursive: true, force: true });
-mkdirSync(DIST, { recursive: true });
-cpSync(join(RAIZ, "static"), DIST, { recursive: true });
-const paginas = generar();
-for (const [ruta, html] of Object.entries(paginas)) writeFileSync(join(DIST, ruta), html);
-console.log(`${Object.keys(paginas).length - 1} páginas en web/dist`);
-if (process.argv.includes("--wix")) {
-  // Versión para Wix: imágenes desde Wix Media (no van en el zip) y todo lo demás en wix/web.zip.
-  const { conMedia } = await import("./src/datos.mjs");
-  const W = join(RAIZ, "wix", "sitio");
-  rmSync(join(RAIZ, "wix"), { recursive: true, force: true });
-  mkdirSync(join(W, "css"), { recursive: true }); mkdirSync(join(W, "js"), { recursive: true }); mkdirSync(join(W, "img"), { recursive: true });
-  for (const [ruta, html] of Object.entries(generar({ wix: true }))) writeFileSync(join(W, ruta), html);
-  writeFileSync(join(W, "css", "web.css"), conMedia(readFileSync(join(RAIZ, "static", "css", "web.css"), "utf8")));
-  for (const f of readdirSync(join(RAIZ, "static", "js"))) cpSync(join(RAIZ, "static", "js", f), join(W, "js", f));
-  execFileSync("python3", ["-c", "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2])", join(RAIZ, "wix", "web"), W]);
-  console.log("wix/web.zip listo");
-  execFileSync("npx", ["-y", "esbuild@0.24.0", join(RAIZ, "src", "generar.mjs"), "--bundle", "--format=iife", "--global-name=GEN", "--minify", `--outfile=${join(RAIZ, "wix", "generar.js")}`], { stdio: "inherit" });
+const limpias = !process.argv.includes("--html"), wix = process.argv.includes("--wix");
+
+export function cargarPosts(archivo = join(RAIZ, "src", "posts.json")) {
+  return JSON.parse(readFileSync(archivo, "utf8")).map(p => {
+    const resumen = String(p.excerpt || "").replace(/\s+/g, " ").replace(/(\.\.\.|…)$/, "").trim();
+    const palabras = p.html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+    return {
+      slug: p.slugViejo, title: p.title.replace(/^[^\p{L}\p{N}¿¡]+/u, "").trim(), html: p.html,
+      excerpt: resumen ? `${resumen}…` : "", descripcion: resumen.length > 155 ? resumen.slice(0, 152).replace(/\s+\S*$/, "") + "…" : resumen,
+      dateISO: p.fecha, dateLabel: fechaCorta(p.fecha), updatedISO: p.editado || p.fecha, minutos: Math.max(1, Math.round(palabras / 200)),
+      coverUrl: p.cover ? `${p.cover}/v1/fill/w_1200,h_630,al_c,q_80,enc_auto/portada.jpg` : "", coverAlt: p.title,
+    };
+  }).sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 }
-// Subida (desde una sesión con las herramientas de Wix): el zip se sube a Wix Media del sitio y un
-// ExecuteWixAPI lo descarga (generate-file-download-url), lo descomprime y lo publica con el «drop»;
-// después wix.headless.modules.install({ solutions: ['blog', 'forms'] }). Ver web/README.md.
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  rmSync(DIST, { recursive: true, force: true });
+  mkdirSync(DIST, { recursive: true });
+  cpSync(join(RAIZ, "static"), DIST, { recursive: true });
+  const salida = generar({ posts: cargarPosts(), limpias, wix });
+  for (const [ruta, contenido] of Object.entries(salida)) {
+    mkdirSync(dirname(join(DIST, ruta)), { recursive: true });
+    writeFileSync(join(DIST, ruta), contenido);
+  }
+  console.log(`${Object.keys(salida).length} archivos en web/dist (${limpias ? "URL antiguas" : ".html"}${wix ? ", imágenes de Wix" : ""})`);
+}

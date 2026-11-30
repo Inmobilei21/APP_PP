@@ -1,0 +1,85 @@
+// Servidor de la web de ProPymes: sirve web/dist con las mismas URL que la web antigua de Wix
+// (/fiscal, /jurídico, /post/…), redirige con 301 las direcciones antiguas y las .html, y da un 404 propio.
+//   node web/build.mjs && PORT=8080 node web/servidor.mjs
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { dirname, join, normalize, extname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), "dist");
+// Los formularios usan los módulos de Wix Headless (/js/wix/…), que Wix instala en el sitio «ProPymes Asesores (web nueva)».
+const WIX_SITIO = process.env.WIX_SITIO || "https://headless-evohtvkrczn-alvaro561-1409.wix-site-host.com";
+const modulos = new Map();
+async function moduloWix(ruta) {
+  const c = modulos.get(ruta);
+  if (c && Date.now() - c.at < 3600e3) return c.body;
+  const r = await fetch(WIX_SITIO + ruta);
+  if (!r.ok) return c?.body ?? null;
+  const body = Buffer.from(await r.arrayBuffer());
+  modulos.set(ruta, { at: Date.now(), body });
+  return body;
+}
+const TIPOS = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+  ".jpg": "image/jpeg", ".webp": "image/webp", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
+
+// Direcciones antiguas que ya no existen como página (redirecciones que tenía la web de Wix y páginas retiradas).
+export const REDIRECCIONES = {
+  "/blank": "/", "/home": "/", "/inicio": "/", "/index.html": "/",
+  "/blank-3": "/servicios", "/blank-4": "/contacto",
+  "/asesoramiento-fiscal": "/fiscal", "/asesoramiento-contable": "/contable", "/asesoramiento-laboral": "/laboral",
+  "/asesoramiento-jurídico": "/jurídico", "/asesoramiento-financiero": "/financiero", "/protección-de-datos": "/protección",
+  "/book-online": "/contacto", "/cart-page": "/", "/webinar-registration": "/contacto",
+  "/servicios.html": "/servicios", "/nosotros.html": "/nosotros", "/blog.html": "/blog", "/contacto.html": "/contacto",
+  "/trabaja-con-nosotros.html": "/trabajo", "/app.html": "/app", "/aviso-legal.html": "/aviso-legal",
+  "/privacidad.html": "/política-de-privacidad", "/cookies.html": "/política-de-cookies",
+  "/servicio-fiscal.html": "/fiscal", "/servicio-contable.html": "/contable", "/servicio-laboral.html": "/laboral",
+  "/servicio-juridico.html": "/jurídico", "/servicio-proteccion-de-datos.html": "/protección", "/servicio-auditoria.html": "/auditoría",
+  "/servicio-financiero.html": "/financiero", "/servicio-administrativo.html": "/administrativo", "/servicio-personalizado.html": "/personalizado",
+  "/servicio-seguros.html": "/seguros", "/servicio-emprendedores.html": "/emprendedores", "/servicio-subvenciones.html": "/subvenciones",
+};
+// Secciones enteras de Wix que desaparecen: todo lo que cuelga de ellas va a la página indicada.
+const GRUPOS = [["/blog/", "/blog"], ["/service-page/", "/contacto"], ["/booking-calendar/", "/contacto"], ["/account/", "/"], ["/category/", "/blog"]];
+
+async function archivo(ruta) {
+  const f = normalize(join(DIST, ruta));
+  if (!f.startsWith(DIST)) return null;
+  try { const s = await stat(f); if (s.isFile()) return f; } catch {}
+  return null;
+}
+
+export function crearServidor() {
+  return createServer(async (req, res) => {
+    let ruta;
+    try { ruta = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { res.writeHead(400).end(); return; }
+    const query = new URL(req.url, "http://x").search;
+    if (ruta.length > 1 && ruta.endsWith("/")) ruta = ruta.replace(/\/+$/, "");
+    const destino = REDIRECCIONES[ruta] || REDIRECCIONES[ruta.toLowerCase()] || GRUPOS.find(([p]) => ruta.startsWith(p))?.[1];
+    if (destino && destino !== ruta) {
+      res.writeHead(301, { Location: encodeURI(destino) + query, "Cache-Control": "public, max-age=86400" }).end();
+      return;
+    }
+    if (ruta.startsWith("/js/wix/") && /^[\w./-]+\.js$/.test(ruta) && !ruta.includes("..")) {
+      const body = await moduloWix(ruta).catch(() => null);
+      if (body) { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" }).end(body); return; }
+    }
+    const f = await archivo(ruta === "/" ? "index.html" : ruta);
+    if (!f) {
+      const pagina404 = await readFile(join(DIST, "404")).catch(() => "Página no encontrada");
+      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" }).end(pagina404);
+      return;
+    }
+    const ext = extname(f).toLowerCase();
+    const html = !ext || ext === ".html";
+    res.writeHead(200, {
+      "Content-Type": html ? "text/html; charset=utf-8" : TIPOS[ext] || "application/octet-stream",
+      "Cache-Control": html ? "public, max-age=300" : "public, max-age=604800",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(await readFile(f));
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const port = Number(process.env.PORT) || 8080;
+  crearServidor().listen(port, () => console.log(`Web de ProPymes en http://localhost:${port}`));
+}

@@ -1,36 +1,84 @@
-// Punto de entrada para generar las páginas sin sistema de archivos (dentro de Wix): devuelve { ruta: html }.
+// Genera todas las páginas de la web como { ruta: html } (más sitemap.xml y robots.txt).
+//   generar({ posts, limpias, wix })
+//   - posts: artículos del blog ya convertidos (ver blog.mjs). Se escriben en el HTML: Google los lee sin JavaScript.
+//   - limpias: URL iguales a la web antigua (/fiscal, /post/…). false → archivos .html (alojamiento estático de Wix).
+//   - wix: imágenes desde Wix Media en lugar de /img/.
 import { SERVICIOS, EMPRESA as E, conMedia } from "./datos.mjs";
 import { pagina } from "./plantilla.mjs";
 import * as P from "./paginas.mjs";
 import { sprite } from "./iconos.mjs";
-export { listaPaginas };
-function listaPaginas() {
-  return [
-    { archivo: "index.html", activo: "inicio", titulo: "ProPymes Asesores · Asesoría fiscal, contable, laboral y jurídica en Jaén",
-      descripcion: "Asesoría en Jaén para pymes y autónomos: impuestos, contabilidad, nóminas, contratos, protección de datos, auditoría, seguros y subvenciones. Primera consulta sin compromiso.",
-      cuerpo: P.inicio(), scripts: ["/js/blog.js"], jsonLd: P.ldNegocio },
-    { archivo: "servicios.html", activo: "servicios", titulo: "Servicios de asesoría para pymes y autónomos",
-      descripcion: "Asesoramiento fiscal, contable, laboral y jurídico, protección de datos, auditoría, financiero, gestión administrativa, seguros, emprendedores y subvenciones en Jaén.",
+import { TEXTOS } from "./textos.mjs";
+import { R, modo } from "./rutas.mjs";
+
+const faqLd = t => ({ "@context": "https://schema.org", "@type": "FAQPage",
+  mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
+
+export function listaPaginas(posts = []) {
+  const lista = [
+    { ruta: R.inicio, activo: "inicio", titulo: "Asesoría en Jaén para pymes y autónomos | ProPymes",
+      descripcion: "Asesoría fiscal, contable, laboral y jurídica en Jaén para pymes y autónomos. Oficina en Avda. de Granada. Primera consulta sin compromiso.",
+      cuerpo: P.inicio(posts), jsonLd: P.ldNegocio },
+    { ruta: R.servicios, activo: "servicios", titulo: "Servicios de asesoría para pymes en Jaén | ProPymes",
+      descripcion: "Fiscal, contable, laboral, jurídico, protección de datos, auditoría, seguros, subvenciones y más: todos los servicios de ProPymes en Jaén.",
       cuerpo: P.servicios() },
-    ...SERVICIOS.map(s => ({ archivo: `servicio-${s.slug}.html`, activo: "servicios", titulo: `${s.nombre} en Jaén`,
-      descripcion: `${s.intro} ProPymes Asesores, asesoría en Jaén para pymes y autónomos.`.slice(0, 300), cuerpo: P.servicio(s),
-      jsonLd: { "@context": "https://schema.org", "@type": "Service", name: s.nombre, serviceType: s.nombre, description: s.intro, areaServed: "Jaén",
-        provider: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web } } })),
-    { archivo: "nosotros.html", activo: "nosotros", titulo: "Nosotros", descripcion: "Asesores fiscales, contables y auditores con más de cuatro décadas de experiencia, en la Avenida de Granada de Jaén.", cuerpo: P.nosotros() },
-    { archivo: "blog.html", activo: "blog", titulo: "Blog: actualidad fiscal, laboral y empresarial", descripcion: "Novedades fiscales, plazos y consejos prácticos para pymes y autónomos, por ProPymes Asesores.", cuerpo: P.blog(), scripts: ["/js/blog.js"] },
-    { archivo: "articulo.html", activo: "blog", titulo: "Blog", descripcion: "Artículo del blog de ProPymes Asesores.", cuerpo: P.articulo(), scripts: ["/js/articulo.js"] },
-    { archivo: "contacto.html", activo: "contacto", titulo: "Contacto y cita previa", descripcion: "Contacte con ProPymes Asesores en Jaén: teléfono 953 24 40 01, WhatsApp, correo o formulario. Avenida de Granada 29. Pida cita sin compromiso.", cuerpo: P.contacto(), scripts: ["/js/formulario.js"], jsonLd: P.ldNegocio },
-    { archivo: "trabaja-con-nosotros.html", activo: "trabajo", titulo: "Trabaja con nosotros", descripcion: "Únase al equipo de ProPymes Asesores en Jaén. Envíenos su candidatura.", cuerpo: P.trabajo(), scripts: ["/js/formulario.js"] },
-    { archivo: "app.html", titulo: "App del área de cliente", descripcion: "La app de ProPymes Asesores para iPhone y Android: documentación, declaraciones, mensajes con su asesor y avisos.", cuerpo: P.app() },
-    { archivo: "aviso-legal.html", titulo: "Aviso legal", descripcion: "Aviso legal de la web de ProPymes Asesores.", cuerpo: P.avisoLegal() },
-    { archivo: "privacidad.html", titulo: "Política de privacidad", descripcion: "Política de privacidad de la web de ProPymes Asesores.", cuerpo: P.privacidad() },
-    { archivo: "cookies.html", titulo: "Política de cookies", descripcion: "Política de cookies de la web de ProPymes Asesores.", cuerpo: P.cookies() },
+    ...SERVICIOS.map(s => {
+      const t = TEXTOS[s.slug] || {};
+      return { ruta: R.srv(s), activo: "servicios", titulo: `${t.titulo || `${s.nombre} en Jaén`} | ProPymes`,
+        descripcion: t.desc || s.intro, cuerpo: P.servicio(s),
+        jsonLd: [{ "@context": "https://schema.org", "@type": "Service", name: t.titulo || s.nombre, serviceType: s.nombre, description: t.desc || s.intro,
+          areaServed: { "@type": "City", name: "Jaén" }, url: `${E.web}${encodeURI(R.srv(s))}`,
+          provider: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web, telephone: "+34 953 24 40 01" } }, ...(t.faq ? [faqLd(t)] : [])] };
+    }),
+    { ruta: R.nosotros, activo: "nosotros", titulo: "Nuestro equipo de asesores en Jaén | ProPymes",
+      descripcion: "Asesores fiscales, contables y auditores con más de cuatro décadas de experiencia, en la Avenida de Granada de Jaén. Conozca ProPymes.",
+      cuerpo: P.nosotros() },
+    { ruta: R.blog, activo: "blog", titulo: "Blog de actualidad fiscal y laboral | ProPymes",
+      descripcion: "Novedades fiscales, plazos y consejos prácticos para pymes y autónomos de Jaén, explicados con claridad por el equipo de ProPymes.",
+      cuerpo: P.blog(posts) },
+    { ruta: R.contacto, activo: "contacto", titulo: "Contacto y cita previa en Jaén | ProPymes",
+      descripcion: "Contacte con ProPymes en Jaén: 953 24 40 01, WhatsApp, correo o formulario. Avenida de Granada 29. Pida cita sin compromiso.",
+      cuerpo: P.contacto(), scripts: ["/js/formulario.js"], jsonLd: P.ldNegocio },
+    { ruta: R.trabajo, activo: "trabajo", titulo: "Trabaja con nosotros en Jaén | ProPymes",
+      descripcion: "Únase al equipo de ProPymes Asesores en Jaén: asesoría fiscal, contable, laboral y jurídica. Envíenos su candidatura.",
+      cuerpo: P.trabajo(), scripts: ["/js/formulario.js"] },
+    { ruta: R.app, titulo: "App del área de cliente | ProPymes",
+      descripcion: "La app de ProPymes para iPhone y Android: su documentación, declaraciones, mensajes con su asesor y avisos de plazos, siempre a mano.",
+      cuerpo: P.app() },
+    { ruta: R.aviso, titulo: "Aviso legal | ProPymes", descripcion: "Aviso legal de la web de ProPymes Asesores: titular, condiciones de uso, propiedad intelectual y legislación aplicable.", cuerpo: P.avisoLegal() },
+    { ruta: R.privacidad, titulo: "Política de privacidad | ProPymes", descripcion: "Cómo trata ProPymes Asesores sus datos personales: finalidades, conservación, destinatarios y cómo ejercer sus derechos.", cuerpo: P.privacidad() },
+    { ruta: R.cookies, titulo: "Política de cookies | ProPymes", descripcion: "Qué cookies usa la web de ProPymes Asesores y cómo puede desactivarlas desde su navegador.", cuerpo: P.cookies() },
   ];
+  for (const p of posts) {
+    const otros = posts.filter(x => x !== p);
+    lista.push({ ruta: R.post(p), activo: "blog", tipo: "article", titulo: `${p.title} | ProPymes`, descripcion: p.descripcion,
+      imagen: p.coverUrl, cuerpo: P.articulo(p, otros), prioridad: 0.6, lastmod: p.updatedISO || p.dateISO,
+      jsonLd: { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.descripcion,
+        datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: p.coverUrl || undefined,
+        mainEntityOfPage: `${E.web}${encodeURI(R.post(p))}`,
+        author: { "@type": "Organization", name: "ProPymes Asesores", url: E.web },
+        publisher: { "@type": "Organization", name: "ProPymes Asesores", url: E.web } } });
+  }
+  return lista;
 }
-// wix: true → imágenes desde Wix Media (para subir); false → las locales de static/img.
-export function generar({ wix = false } = {}) {
+
+// Ruta pública → archivo (en modo .html, «/» es index.html).
+const archivo = ruta => (ruta === "/" || ruta === "/index.html" ? "index.html" : ruta.replace(/^\//, ""));
+
+export function generar({ posts = [], limpias = true, wix = false } = {}) {
+  modo(limpias);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const lista = listaPaginas(posts);
   const out = { "img/iconos.svg": sprite() };
-  for (const p of listaPaginas()) out[p.archivo] = wix ? conMedia(pagina(p)) : pagina(p);
+  for (const p of lista) out[archivo(p.ruta)] = wix ? conMedia(pagina(p)) : pagina(p);
+  out["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${lista.map(p => `  <url><loc>${E.web}${encodeURI(p.ruta === "/index.html" ? "/" : p.ruta)}</loc><lastmod>${(p.lastmod || hoy).slice(0, 10)}</lastmod></url>`).join("\n")}
+</urlset>
+`;
+  out[limpias ? "404" : "404.html"] = pagina({ ruta: "/404", titulo: "Página no encontrada | ProPymes", descripcion: "La página que busca no existe.", indexar: false,
+    cuerpo: `<section class="ph"><div class="ph-in"><p class="eyebrow">Error 404</p><h1>Esta página ya no existe</h1><p class="ph-texto">Puede que la dirección haya cambiado. Estas son las secciones principales:</p>
+<div class="chips"><a href="${R.inicio}">Inicio</a><a href="${R.servicios}">Servicios</a><a href="${R.blog}">Blog</a><a href="${R.contacto}">Contacto</a></div></div></section>` });
+  out["robots.txt"] = `User-agent: *\nAllow: /\n\nSitemap: ${E.web}/sitemap.xml\n`;
   return out;
 }
-export { conMedia };
+export { conMedia, listaPaginas as _lista };

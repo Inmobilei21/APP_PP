@@ -1,9 +1,11 @@
 // Contenido de cada página.
 import { EMPRESA as E, SERVICIOS, PASOS, WIX } from "./datos.mjs";
+import { R } from "./rutas.mjs";
 import { icono, WHATSAPP } from "./iconos.mjs";
 import { esc, cabeceraPagina } from "./plantilla.mjs";
+import { TEXTOS } from "./textos.mjs";
 
-const tarjetaServicio = s => `<a class="srv" href="/servicio-${s.slug}.html">
+const tarjetaServicio = s => `<a class="srv" href="${R.srv(s)}">
   <span class="srv-ic">${icono(s.icono)}</span>
   <h3>${esc(s.nombre)}</h3>
   <p>${esc(s.resumen)}</p>
@@ -37,16 +39,16 @@ export const ldNegocio = {
 };
 
 // ------------------------------------------------------------------ Inicio
-export function inicio() {
+export function inicio(posts = []) {
   return `<section class="hero">
   <div class="hero-in">
     <div class="hero-txt">
-      <p class="eyebrow">Asesoría en Jaén para pymes y autónomos</p>
-      <h1>${esc(E.lema)}</h1>
+      <h1>Asesoría en Jaén para pymes y autónomos</h1>
+      <p class="hero-lema">${esc(E.lema)}</p>
       <p class="hero-sub">Llevamos la gestión fiscal, contable, laboral y jurídica de su empresa para que usted dedique su tiempo a lo que de verdad importa: <em>su negocio</em>.</p>
       <div class="hero-btns">
-        <a class="btn btn-arena btn-g" href="/contacto.html#formulario">${icono("calendario")}Pedir cita</a>
-        <a class="btn btn-linea btn-g" href="/servicios.html">Ver servicios ${icono("flecha")}</a>
+        <a class="btn btn-arena btn-g" href="${R.contacto}#formulario">${icono("calendario")}Pedir cita</a>
+        <a class="btn btn-linea btn-g" href="${R.servicios}">Ver servicios ${icono("flecha")}</a>
       </div>
       <ul class="hero-datos">
         <li>${icono("check")}Primera consulta sin compromiso</li>
@@ -89,7 +91,7 @@ export function inicio() {
       <h2>Conocemos la realidad de la empresa jiennense</h2>
       <p>Detrás de ProPymes hay asesores fiscales, expertos contables y auditores de cuentas con más de cuatro décadas de experiencia, licenciados en Administración y Dirección de Empresas y en Derecho.</p>
       <p>Conocemos de primera mano sus plazos, sus obligaciones con Hacienda y la Seguridad Social y las ayudas a las que puede optar. Por eso le hablamos claro y nos anticipamos.</p>
-      <a class="enlace" href="/nosotros.html">Conozca el despacho ${icono("flecha", "ic ic-s")}</a>
+      <a class="enlace" href="${R.nosotros}">Conozca el despacho ${icono("flecha", "ic ic-s")}</a>
     </div>
     <ul class="valores">
       <li>${icono("estrella")}<div><h3>Compromiso</h3><p>Sus plazos son nuestros plazos. Le avisamos antes de que sea tarde.</p></div></li>
@@ -113,7 +115,7 @@ export function inicio() {
       </ul>
       <div class="hero-btns">
         <a class="btn btn-arena" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}Entrar al área de cliente</a>
-        <a class="btn btn-claro" href="/app.html">${icono("movil")}La app para el móvil</a>
+        <a class="btn btn-claro" href="${R.app}">${icono("movil")}La app para el móvil</a>
       </div>
     </div>
     <div class="app-movil"><img src="/img/app-inicio.webp" alt="Pantalla de inicio del área de cliente de ProPymes en un móvil" width="360" height="780" loading="lazy"></div>
@@ -129,8 +131,8 @@ export function inicio() {
 
 <section class="sec sec-crema">
   <div class="sec-in">
-    <div class="sec-cab sec-cab-fila"><div><p class="eyebrow">Blog</p><h2>Últimos artículos</h2></div><a class="enlace" href="/blog.html">Todos los artículos ${icono("flecha", "ic ic-s")}</a></div>
-    <div class="posts" data-ultimos="3"><p class="estado">Cargando artículos…</p></div>
+    <div class="sec-cab sec-cab-fila"><div><p class="eyebrow">Blog</p><h2>Últimos artículos</h2></div><a class="enlace" href="${R.blog}">Todos los artículos ${icono("flecha", "ic ic-s")}</a></div>
+    <div class="posts">${posts.length ? posts.slice(0, 3).map(tarjetaPost).join("") : '<p class="estado">Pronto publicaremos nuevos artículos.</p>'}</div>
   </div>
 </section>
 
@@ -160,36 +162,48 @@ export function servicios() {
 }
 
 export function servicio(s) {
+  const t = TEXTOS[s.slug] || {};
   const otros = SERVICIOS.filter(x => x.slug !== s.slug).slice(0, 12);
   return `<section class="ph ph-srv">
   <div class="ph-in">
-    <nav class="migas" aria-label="Ruta"><a href="/index.html">Inicio</a><span>/</span><a href="/servicios.html">Servicios</a><span>/</span><span>${esc(s.nombre)}</span></nav>
+    <nav class="migas" aria-label="Ruta"><a href="${R.inicio}">Inicio</a><span>/</span><a href="${R.servicios}">Servicios</a><span>/</span><span>${esc(s.nombre)}</span></nav>
     <span class="ph-ic">${icono(s.icono)}</span>
     <p class="eyebrow eyebrow-claro">${esc(s.eyebrow)}</p>
     <h1>${esc(s.nombre)}</h1>
     <p class="ph-lema">${s.lema.map(esc).join("<br>")}</p>
     <p class="ph-texto">${esc(s.intro)}</p>
-    <div class="hero-btns"><a class="btn btn-arena btn-g" href="/contacto.html?servicio=${encodeURIComponent(s.nombre)}#formulario">Solicitar información</a><a class="btn btn-claro btn-g" href="https://wa.me/${E.whatsapp}?text=${encodeURIComponent(`Hola, quería información sobre ${s.nombre.toLowerCase()}.`)}" target="_blank" rel="noopener">${WHATSAPP}Preguntar por WhatsApp</a></div>
+    <div class="hero-btns"><a class="btn btn-arena btn-g" href="${R.contacto}?servicio=${encodeURIComponent(s.nombre)}#formulario">Solicitar información</a><a class="btn btn-claro btn-g" href="https://wa.me/${E.whatsapp}?text=${encodeURIComponent(`Hola, quería información sobre ${s.nombre.toLowerCase()}.`)}" target="_blank" rel="noopener">${WHATSAPP}Preguntar por WhatsApp</a></div>
   </div>
 </section>
-<section class="sec">
+${t.texto ? `<section class="sec">
+  <div class="sec-in dos dos-arriba">
+    <div class="texto-largo"><h2>${esc(t.titulo)}</h2>${t.texto.map(x => `<p>${esc(x)}</p>`).join("")}</div>
+    <aside class="tarjeta-datos para-quien"><h3>¿Para quién es?</h3><ul class="lista-check">${t.paraQuien.map(x => `<li>${icono("check")}${esc(x)}</li>`).join("")}</ul>
+      <a class="btn btn-arena" href="${R.contacto}?servicio=${encodeURIComponent(s.nombre)}#formulario">Pedir información</a></aside>
+  </div>
+</section>` : ""}
+<section class="sec${t.texto ? " sec-crema" : ""}">
   <div class="sec-in">
     <div class="sec-cab"><p class="eyebrow">Lo que aportamos</p><h2>Ventajas para su empresa</h2></div>
     <div class="aportes">${s.aportes.map(([t, d]) => `<div><span class="punto"></span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div>
   </div>
 </section>
-<section class="sec sec-crema">
+<section class="sec">
   <div class="sec-in dos dos-arriba">
     <div class="pegajoso"><p class="eyebrow">Alcance del servicio</p><h2>Todo lo que necesita, bien coordinado</h2><p>Un mismo equipo se ocupa de cada parte y le mantiene informado en todo momento.</p></div>
-    <ol class="alcance">${s.alcance.map(([t, d], i) => `<li><span>0${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join("")}</ol>
+    <ol class="alcance alcance-borde">${s.alcance.map(([t, d], i) => `<li><span>0${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join("")}</ol>
   </div>
 </section>
-<section class="sec">
+<section class="sec sec-crema">
   <div class="sec-in"><div class="sec-cab"><p class="eyebrow">Cómo trabajamos</p><h2>${s.slug === "seguros" ? "Así revisamos sus seguros" : "Así empezamos"}</h2></div>${pasos(s.pasos)}</div>
 </section>
+${t.faq ? `<section class="sec">
+  <div class="sec-in faq-in"><div class="sec-cab"><p class="eyebrow">Preguntas frecuentes</p><h2>Dudas habituales sobre ${esc(s.nombre.toLowerCase())}</h2></div>
+  <div class="faq">${t.faq.map(([q, a]) => `<details><summary>${esc(q)}${icono("abajo", "ic ic-s")}</summary><p>${esc(a)}</p></details>`).join("")}</div></div>
+</section>` : ""}
 <section class="sec sec-crema">
   <div class="sec-in"><div class="sec-cab"><p class="eyebrow">Más servicios</p><h2>Todo en un mismo despacho</h2></div>
-  <div class="chips">${otros.map(o => `<a href="/servicio-${o.slug}.html">${icono(o.icono)}${esc(o.nombre)}</a>`).join("")}</div></div>
+  <div class="chips">${otros.map(o => `<a href="${R.srv(o)}">${icono(o.icono)}${esc(o.nombre)}</a>`).join("")}</div></div>
 </section>`;
 }
 
@@ -232,34 +246,38 @@ export function nosotros() {
 }
 
 // ------------------------------------------------------------------ Blog
-export function blog() {
-  return `${cabeceraPagina({ eyebrow: "Blog", titulo: "Actualidad fiscal, laboral y empresarial", texto: "Novedades, plazos y consejos prácticos para pymes y autónomos, explicados con claridad." })}
+// posts: [{ slug, title, excerpt, dateISO, dateLabel, minutos, coverUrl, coverAlt, html, descripcion }]
+export const tarjetaPost = p => `<a class="post" href="${R.post(p)}">
+  <div class="post-img"${p.coverUrl ? ` style="background-image:url('${esc(p.coverUrl)}')" role="img" aria-label="${esc(p.coverAlt || p.title)}"` : ""}></div>
+  <div class="post-txt"><p class="post-meta"><time datetime="${esc(p.dateISO)}">${esc(p.dateLabel)}</time>${p.minutos ? ` · ${p.minutos} min de lectura` : ""}</p><h3>${esc(p.title)}</h3>${p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ""}</div>
+</a>`;
+
+export function blog(posts = []) {
+  return `${cabeceraPagina({ eyebrow: "Blog", titulo: "Actualidad fiscal, laboral y empresarial", texto: "Novedades, plazos y consejos prácticos para pymes y autónomos de Jaén, explicados con claridad por nuestro equipo de asesores." })}
 <section class="sec sec-pegada">
   <div class="sec-in">
-    <div class="cats" data-categorias></div>
-    <div class="posts" data-feed><p class="estado">Cargando artículos…</p></div>
-    <div class="centrado"><button class="btn btn-linea" type="button" data-mas hidden>Ver más artículos</button></div>
+    <div class="posts">${posts.length ? posts.map(tarjetaPost).join("") : '<p class="estado">Pronto publicaremos nuevos artículos.</p>'}</div>
   </div>
 </section>`;
 }
 
-export function articulo() {
-  return `<article class="art" data-articulo>
+export function articulo(p, otros = []) {
+  return `<article class="art">
   <header class="art-cab">
     <div class="art-cab-in">
-      <nav class="migas" aria-label="Ruta"><a href="/index.html">Inicio</a><span>/</span><a href="/blog.html">Blog</a></nav>
-      <h1 data-titulo>Cargando…</h1>
-      <p class="art-meta" data-meta></p>
+      <nav class="migas" aria-label="Ruta"><a href="${R.inicio}">Inicio</a><span>/</span><a href="${R.blog}">Blog</a></nav>
+      <h1>${esc(p.title)}</h1>
+      <p class="art-meta"><time datetime="${esc(p.dateISO)}">${esc(p.dateLabel)}</time>${p.minutos ? ` · ${p.minutos} min de lectura` : ""} · ProPymes Asesores</p>
     </div>
   </header>
-  <figure class="art-portada" data-portada hidden><img alt=""></figure>
-  <div class="art-cuerpo" data-cuerpo></div>
+  ${p.coverUrl ? `<figure class="art-portada"><img src="${esc(p.coverUrl)}" alt="${esc(p.coverAlt || p.title)}" width="980" height="480"></figure>` : ""}
+  <div class="art-cuerpo">${p.html}</div>
   <aside class="art-cta">
     <h2>¿Tiene dudas sobre su caso?</h2>
     <p>Cuéntenos su situación y le orientamos sin compromiso.</p>
-    <div class="hero-btns"><a class="btn btn-arena" href="/contacto.html#formulario">Contactar</a><a class="btn btn-linea" href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${WHATSAPP}WhatsApp</a></div>
+    <div class="hero-btns"><a class="btn btn-arena" href="${R.contacto}#formulario">Contactar</a><a class="btn btn-linea" href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${WHATSAPP}WhatsApp</a></div>
   </aside>
-  <section class="sec-in art-rel" data-relacionados hidden><h2>Le puede interesar</h2><div class="posts"></div></section>
+  ${otros.length ? `<section class="sec-in art-rel"><h2>Le puede interesar</h2><div class="posts">${otros.slice(0, 3).map(tarjetaPost).join("")}</div></section>` : ""}
 </article>`;
 }
 
