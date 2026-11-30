@@ -43,7 +43,7 @@ const GRUPOS = [["/blog/", "/blog"], ["/service-page/", "/contacto"], ["/booking
 // según las palabras de la dirección; si no se reconoce ninguna, a Contacto.
 const CLAVES_SERVICIO = [["fiscal", "/fiscal"], ["contab", "/contable"], ["laboral", "/laboral"], ["juridic", "/jurídico"],
   ["proteccion", "/protección"], ["rgpd", "/protección"], ["auditor", "/auditoría"], ["financ", "/financiero"],
-  ["administra", "/administrativo"], ["personaliz", "/personalizado"], ["seguro", "/seguros"], ["emprend", "/emprendedores"], ["subvenc", "/subvenciones"]];
+  ["administra", "/administrativo"], ["personaliz", "/personalizado"], ["seguro", "/seguros"], ["emprend", "/emprendedores"], ["subvenc", "/subvenciones"], ["subvn", "/subvenciones"], ["ayuda", "/subvenciones"]];
 function servicioDeReserva(ruta) {
   if (!/^\/(service-page|booking-calendar)\//.test(ruta)) return null;
   const t = ruta.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
