@@ -47,8 +47,14 @@ async function archivo(ruta) {
   return null;
 }
 
+// Dominio definitivo. En cualquier otra dirección (la provisional de Railway) se pide a Google que no indexe.
+const DOMINIO = "www.propymesasesores.es";
+
 export function crearServidor() {
   return createServer(async (req, res) => {
+    const host = String(req.headers.host || "").toLowerCase();
+    if (host === "propymesasesores.es") { res.writeHead(301, { Location: `https://${DOMINIO}${req.url}` }).end(); return; }
+    if (host !== DOMINIO) res.setHeader("X-Robots-Tag", "noindex");
     let ruta;
     try { ruta = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { res.writeHead(400).end(); return; }
     const query = new URL(req.url, "http://x").search;
@@ -82,4 +88,10 @@ export function crearServidor() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT) || 8080;
   crearServidor().listen(port, () => console.log(`Web de ProPymes en http://localhost:${port}`));
+  // Blog en vivo desde Wix (si falla, se queda la versión generada con src/posts.json).
+  if (process.env.BLOG_WIX !== "no") {
+    const { actualizarBlog } = await import("./blog-wix.mjs");
+    const ciclo = () => actualizarBlog().then(n => console.log(`Blog actualizado desde Wix: ${n} artículos`)).catch(e => console.warn("Blog de Wix:", e.message));
+    ciclo(); setInterval(ciclo, 30 * 60e3);
+  }
 }

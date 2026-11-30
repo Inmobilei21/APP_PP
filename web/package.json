@@ -1,0 +1,11 @@
+{
+  "name": "propymes-web",
+  "private": true,
+  "type": "module",
+  "description": "Web de ProPymes Asesores (www.propymesasesores.es). Sin dependencias.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node servidor.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
