@@ -34,11 +34,32 @@ async function postsDeWix() {
   return posts;
 }
 
+// Aviso en la app del despacho (Asesoría Molinero) cuando aparece un artículo nuevo publicado.
+// En el primer ciclo tras arrancar solo se avisa de lo publicado en los últimos 45 minutos (lo demás ya se conocía).
+const DESPACHO = (process.env.DESPACHO_URL || "https://app.asesoriamolinero.es").replace(/\/+$/, "");
+const avisados = new Set();
+let primerCiclo = true;
+async function avisarNuevos(posts) {
+  const nuevos = posts.filter(p => !avisados.has(p.slug));
+  posts.forEach(p => avisados.add(p.slug));
+  const reciente = p => Date.now() - new Date(p.firstPublishedDate || 0).getTime() < 45 * 60e3;
+  const aAvisar = primerCiclo ? nuevos.filter(reciente) : nuevos;
+  primerCiclo = false;
+  if (!process.env.WEB_ADJUNTOS_CLAVE) return;
+  for (const p of aAvisar) {
+    await fetch(`${DESPACHO}/api/web/aviso`, { method: "POST", signal: AbortSignal.timeout(15e3),
+      headers: { "Content-Type": "application/json", "X-Web-Clave": process.env.WEB_ADJUNTOS_CLAVE },
+      body: JSON.stringify({ titulo: "Artículo publicado en la web", texto: p.title, etiqueta: `post-${p.slug}`.slice(0, 80) }) })
+      .then(r => console.log(`Aviso de artículo nuevo «${p.title}»: ${r.status}`)).catch(e => console.warn("Aviso de artículo:", e.message));
+  }
+}
+
 // Junta lo que hay en Wix con src/posts.json (direcciones y fechas antiguas) y genera la web.
 export async function actualizarBlog() {
   const conocidos = JSON.parse(readFileSync(join(RAIZ, "src", "posts.json"), "utf8"));
   const wix = await postsDeWix();
   if (!wix.length) throw new Error("Wix no devolvió artículos: se mantiene la versión anterior");
+  await avisarNuevos(wix).catch(() => {});
   const lista = wix.map(p => {
     const v = conocidos.find(x => clave(x.title) === clave(p.title)) || {};
     const img = p.media?.wixMedia?.image;

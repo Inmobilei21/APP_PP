@@ -229,6 +229,18 @@ export function nosotros() {
     </aside>
   </div>
 </section>
+<section class="sec" id="equipo">
+  <div class="sec-in">
+    <div class="sec-cab"><p class="eyebrow">Nuestro equipo</p><h2>Especialistas en cada área</h2>
+      <p>Detrás de cada declaración, contrato o informe hay un profesional del área que corresponde. Son también quienes escriben los artículos de nuestro <a href="${R.blog}">blog</a>.</p></div>
+    <ul class="valores valores-4">
+      <li>${icono("porcentaje")}<div><h3>Fiscal y contable</h3><p>Asesores fiscales y expertos contables, licenciados en Administración y Dirección de Empresas: impuestos, contabilidad, cierres y planificación fiscal.</p></div></li>
+      <li>${icono("personas")}<div><h3>Laboral</h3><p>Nóminas, contratos, Seguridad Social e inspecciones, con seguimiento de los convenios y de cada cambio normativo.</p></div></li>
+      <li>${icono("escudo")}<div><h3>Jurídico</h3><p>Licenciados en Derecho para sociedades, contratos, reclamaciones, herencias y protección de datos.</p></div></li>
+      <li>${icono("grafica")}<div><h3>Auditoría</h3><p>Auditores de cuentas con más de cuatro décadas de experiencia en la empresa jiennense.</p></div></li>
+    </ul>
+  </div>
+</section>
 <section class="sec sec-crema">
   <div class="sec-in">
     <div class="sec-cab"><p class="eyebrow">Nuestros valores</p><h2>Lo que nos define</h2></div>
@@ -273,7 +285,7 @@ export function articulo(p, otros = []) {
     <div class="art-cab-in">
       <nav class="migas" aria-label="Ruta"><a href="${R.inicio}">Inicio</a><span>/</span><a href="${R.blog}">Blog</a></nav>
       <h1>${esc(p.title)}</h1>
-      <p class="art-meta"><time datetime="${esc(p.dateISO)}">${esc(p.dateLabel)}</time>${p.minutos ? ` · ${p.minutos} min de lectura` : ""} · ProPymes Asesores</p>
+      <p class="art-meta"><time datetime="${esc(p.dateISO)}">${esc(p.dateLabel)}</time>${p.minutos ? ` · ${p.minutos} min de lectura` : ""} · Por el <a href="${R.nosotros}#equipo">equipo de asesores de ProPymes</a></p>
     </div>
   </header>
   ${p.coverUrl ? `<figure class="art-portada"><img src="${esc(p.coverUrl)}" alt="${esc(p.coverAlt || p.title)}" width="980" height="480"></figure>` : ""}

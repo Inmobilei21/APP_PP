@@ -37,7 +37,11 @@ export function listaPaginas(posts = []) {
     }),
     { ruta: R.nosotros, activo: "nosotros", titulo: "Nuestro equipo de asesores en Jaén | ProPymes",
       descripcion: "Asesores fiscales, contables y auditores con más de cuatro décadas de experiencia, en la Avenida de Granada de Jaén. Conozca ProPymes.",
-      cuerpo: P.nosotros() },
+      cuerpo: P.nosotros(), jsonLd: { "@context": "https://schema.org", "@type": "AboutPage", url: `${E.web}${encodeURI(R.nosotros)}`,
+        mainEntity: { "@type": "AccountingService", name: "ProPymes Asesores", legalName: E.razon, taxID: E.nif, url: E.web, telephone: "+34 953 24 40 01",
+          address: { "@type": "PostalAddress", streetAddress: E.direccion, postalCode: E.cp, addressLocality: E.ciudad, addressCountry: "ES" },
+          knowsAbout: SERVICIOS.map(s => s.nombre),
+          department: ["Fiscal y contable", "Laboral", "Jurídico", "Auditoría"].map(n => ({ "@type": "Organization", name: `Área ${n.toLowerCase()} de ProPymes Asesores` })) } } },
     { ruta: R.blog, activo: "blog", titulo: "Blog de actualidad fiscal y laboral | ProPymes",
       descripcion: "Novedades fiscales, plazos y consejos prácticos para pymes y autónomos de Jaén, explicados con claridad por el equipo de ProPymes.",
       cuerpo: P.blog(posts) },
@@ -61,7 +65,8 @@ export function listaPaginas(posts = []) {
       jsonLd: { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.descripcion,
         datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: p.coverUrl || undefined,
         mainEntityOfPage: `${E.web}${encodeURI(R.post(p))}`,
-        author: { "@type": "Organization", name: "ProPymes Asesores", url: E.web },
+        author: { "@type": "Organization", name: "Equipo de asesores de ProPymes", url: `${E.web}${encodeURI(R.nosotros)}#equipo`,
+          parentOrganization: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web } },
         publisher: { "@type": "Organization", name: "ProPymes Asesores", url: E.web } } });
   }
   return lista;
