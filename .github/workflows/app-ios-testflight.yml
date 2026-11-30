@@ -76,7 +76,7 @@ jobs:
             fetch("https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=es.propymesasesores.app", { headers: { Authorization: "Bearer " + head + "." + body + "." + firma } })
               .then(async r => { const t = await r.text();
                 if (r.ok) { const n = JSON.parse(t).data.length; console.log("Clave aceptada por Apple. Apps con el bundle es.propymesasesores.app: " + n); if (!n) console.log("::warning::La clave funciona pero no se ve la app es.propymesasesores.app"); }
-                else { console.log("::error title=Apple rechaza la clave (" + r.status + ")::" + t.replace(/\s+/g, " ").slice(0, 900) + " · Key ID de " + process.env.ASC_KEY_ID.length + " caracteres, Issuer ID de " + process.env.ASC_ISSUER_ID.length + " caracteres."); process.exit(1); } });
+                else { console.log("::error title=Apple rechaza la clave (" + r.status + ")::" + t.replace(/\s+/g, " ").slice(0, 900) + " · Key ID de " + process.env.ASC_KEY_ID.length + " caracteres, Issuer ID de " + process.env.ASC_ISSUER_ID.length + " caracteres." + (r.status === 401 ? " Revisar: ASC_KEY_ID debe ser el ID de la clave de la API de App Store Connect (no el de la clave de notificaciones APNs), ASC_ISSUER_ID el ID del emisor y ASC_KEY el .p8 de esa misma clave (de equipo, no individual)." : "")); process.exit(1); } });
           '
       - name: Archivar (firmado)
         working-directory: mobile/ios/App
