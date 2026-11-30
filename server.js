@@ -380,12 +380,14 @@ const portalDocs = require("./portal-docs")({ dataDirectory, davRequest, parseDa
 
 const push = require("./push")({ dataDirectory, json, readJson, requireUser });
 const adminIds = (except) => loadUsers().filter(item => item.role === "admin" && item.id !== except).map(item => item.id);
+const ppCitas = require("./pp-citas")({ push, adminIds, json });
 const ppEnvios = require("./pp-envios")({ davRequest, portalDocs, push, adminIds, loadMetadata, cleanText, readJson, json, requireUser });
 const preview = text => String(text || "").replace(/\s+/g, " ").trim().slice(0, 140);
 http.createServer((req, res) => {
   const requestPath = req.url.split("?")[0];
   if (ppDemo(req, res, requestPath)) return;
   if (ppEnvios.handle(req, res, requestPath)) return;
+  if (ppCitas.handle(req, res, requestPath)) return;
   if (requestPath.startsWith("/api/push/") && push.handle(req, res, requestPath)) return;
   if (requestPath === "/api/version" && req.method === "GET") {
     return json(res, 200, { version: applicationVersion });

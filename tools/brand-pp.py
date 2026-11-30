@@ -289,6 +289,11 @@ assert ancla in srv, "server.js ha cambiado: revisar el enganche de pp-envios"
 srv = srv.replace(ancla, 'const ppEnvios = require("./pp-envios")({ davRequest, portalDocs, push, adminIds, loadMetadata, cleanText, readJson, json, requireUser });' + eol + ancla, 1)
 srv = srv.replace('  if (ppDemo(req, res, requestPath)) return;', '  if (ppDemo(req, res, requestPath)) return;' + eol + '  if (ppEnvios.handle(req, res, requestPath)) return;', 1)
 assert "ppEnvios.handle" in srv
+# Citas de la web (Cal.com): aviso a los administradores.
+shutil.copy2(BRAND / "pp-citas.js", PP / "pp-citas.js")
+srv = srv.replace('const ppEnvios = require("./pp-envios")', 'const ppCitas = require("./pp-citas")({ push, adminIds, json });' + eol + 'const ppEnvios = require("./pp-envios")', 1)
+srv = srv.replace('  if (ppEnvios.handle(req, res, requestPath)) return;', '  if (ppEnvios.handle(req, res, requestPath)) return;' + eol + '  if (ppCitas.handle(req, res, requestPath)) return;', 1)
+assert "ppCitas.handle" in srv
 open(PP / "server.js", "w", encoding="utf8", newline="").write(srv)
 
 print("APP_PP generado desde", AM)
