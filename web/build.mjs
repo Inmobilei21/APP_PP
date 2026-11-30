@@ -29,3 +29,6 @@ if (process.argv.includes("--wix")) {
   console.log("wix/web.zip listo");
   execFileSync("npx", ["-y", "esbuild@0.24.0", join(RAIZ, "src", "generar.mjs"), "--bundle", "--format=iife", "--global-name=GEN", "--minify", `--outfile=${join(RAIZ, "wix", "generar.js")}`], { stdio: "inherit" });
 }
+// Subida (desde una sesión con las herramientas de Wix): el zip se sube a Wix Media del sitio y un
+// ExecuteWixAPI lo descarga (generate-file-download-url), lo descomprime y lo publica con el «drop»;
+// después wix.headless.modules.install({ solutions: ['blog', 'forms'] }). Ver web/README.md.
