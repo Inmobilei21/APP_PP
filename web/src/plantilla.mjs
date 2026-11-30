@@ -29,8 +29,9 @@ ${indexar ? `<link rel="canonical" href="${url}">` : '<meta name="robots" conten
 <meta property="og:image" content="${imagen || `${E.web}/img/compartir.jpg`}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b2340">
-<link rel="icon" type="image/png" href="/img/icono.png">
-<link rel="apple-touch-icon" href="/img/icono.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/icono.png?v=2">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
