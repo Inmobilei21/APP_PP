@@ -99,6 +99,13 @@ export function crearServidor() {
       return;
     }
     if (ruta === "/api/consulta") { await consulta(req, res); return; }
+    // La app del despacho avisa al publicar o retirar un artículo: el blog se actualiza al momento.
+    if (ruta === "/api/blog/actualizar" && req.method === "POST") {
+      if (!process.env.WEB_ADJUNTOS_CLAVE || req.headers["x-web-clave"] !== process.env.WEB_ADJUNTOS_CLAVE) { res.writeHead(401).end(); return; }
+      res.writeHead(202, { "Content-Type": "application/json" }).end('{"ok":true}');
+      globalThis.actualizarBlogYa?.();
+      return;
+    }
     const f = await archivo(ruta === "/" ? "index.html" : ruta);
     if (!f) {
       const pagina404 = await readFile(join(DIST, "404")).catch(() => "Página no encontrada");
@@ -124,5 +131,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const { actualizarBlog } = await import("./blog-despacho.mjs");
     const ciclo = () => actualizarBlog().then(r => r.cambios && console.log(`Blog actualizado desde la app del despacho: ${r.n} artículos`)).catch(e => console.warn("Blog:", e.message));
     ciclo(); setInterval(ciclo, 5 * 60e3);
+    globalThis.actualizarBlogYa = () => setTimeout(ciclo, 500);
   }
 }
