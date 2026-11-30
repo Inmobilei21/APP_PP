@@ -54,6 +54,24 @@ jobs:
           security unlock-keychain -p "$PW" "$KC"
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           security default-keychain -s "$KC"
+      # Comprueba la clave contra la API de App Store Connect antes de compilar: si Apple la rechaza, se ve el motivo exacto.
+      - name: Comprobar la clave con Apple
+        run: |
+          node -e '
+            const fs = require("fs"), crypto = require("crypto");
+            const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+            const pem = fs.readFileSync(process.env.ASC_KEY_PATH, "utf8");
+            const now = Math.floor(Date.now() / 1000);
+            const head = b64({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" });
+            const body = b64({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 600, aud: "appstoreconnect-v1" });
+            let firma;
+            try { firma = crypto.sign("sha256", Buffer.from(head + "." + body), { key: pem, dsaEncoding: "ieee-p1363" }).toString("base64url"); }
+            catch (e) { console.log("::error title=Clave ASC_KEY::El contenido del secreto ASC_KEY no es una clave .p8 válida (" + e.message + "). Debe incluir las líneas BEGIN PRIVATE KEY y END PRIVATE KEY."); process.exit(1); }
+            fetch("https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=es.propymesasesores.app", { headers: { Authorization: "Bearer " + head + "." + body + "." + firma } })
+              .then(async r => { const t = await r.text();
+                if (r.ok) { const n = JSON.parse(t).data.length; console.log("Clave aceptada por Apple. Apps con el bundle es.propymesasesores.app: " + n); if (!n) console.log("::warning::La clave funciona pero no se ve la app es.propymesasesores.app"); }
+                else { console.log("::error title=Apple rechaza la clave (" + r.status + ")::" + t.replace(/\s+/g, " ").slice(0, 900) + " · Key ID de " + process.env.ASC_KEY_ID.length + " caracteres, Issuer ID de " + process.env.ASC_ISSUER_ID.length + " caracteres."); process.exit(1); } });
+          '
       - name: Archivar (firmado)
         working-directory: mobile/ios/App
         run: |
