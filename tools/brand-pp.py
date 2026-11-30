@@ -13,7 +13,7 @@ from pathlib import Path
 
 AM, PP = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 BRAND = PP / "brand"          # logos fuente de ProPymes (se conservan en el repo PP)
-KEEP = {".git", ".github", "brand", "tools", "mobile", "material"}   # lo propio de PP: no se borra al regenerar
+KEEP = {".git", ".github", "brand", "tools", "mobile", "material", "web"}   # lo propio de PP: no se borra al regenerar
 
 # ---------------------------------------------------------------- 1. copiar código
 for item in PP.iterdir():

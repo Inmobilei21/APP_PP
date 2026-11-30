@@ -1,0 +1,148 @@
+// Cabecera, pie y estructura común de todas las páginas.
+import { EMPRESA as E, SERVICIOS } from "./datos.mjs";
+import { icono, WHATSAPP } from "./iconos.mjs";
+
+export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const V = "1";   // versión de css/js (caché)
+
+export function pagina({ archivo, titulo, descripcion, activo = "", cuerpo, scripts = [], claseBody = "", jsonLd = null }) {
+  const url = archivo === "index.html" ? `${E.web}/` : `${E.web}/${archivo}`;
+  const tituloCompleto = titulo.includes("ProPymes") ? titulo : `${titulo} | ProPymes Asesores`;
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(tituloCompleto)}</title>
+<meta name="description" content="${esc(descripcion)}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="ProPymes Asesores">
+<meta property="og:title" content="${esc(tituloCompleto)}">
+<meta property="og:description" content="${esc(descripcion)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${E.web}/img/compartir.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b2340">
+<link rel="icon" type="image/png" href="/img/icono.png">
+<link rel="apple-touch-icon" href="/img/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/web.css?v=${V}">
+${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ""}
+</head>
+<body class="${claseBody}">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+${cabecera(activo)}
+<main id="contenido">
+${cuerpo}
+</main>
+${pie()}
+<a class="wa-flotante" href="https://wa.me/${E.whatsapp}?text=${encodeURIComponent("Hola, quería hacer una consulta.")}" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">${WHATSAPP}<span>WhatsApp</span></a>
+<script src="/js/web.js?v=${V}" defer></script>
+${scripts.map(s => `<script type="module" src="${s}?v=${V}"></script>`).join("\n")}
+</body>
+</html>
+`;
+}
+
+function cabecera(activo) {
+  const a = n => (n === activo ? ' aria-current="page"' : "");
+  const menuServicios = SERVICIOS.map(s => `<a href="/servicio-${s.slug}.html">${icono(s.icono)}<b>${esc(s.nombre)}</b></a>`).join("");
+  return `<header class="cab">
+  <div class="cab-in">
+    <a class="cab-logo" href="/index.html" aria-label="ProPymes Asesores, inicio"><img src="/img/logo-horizontal.png" alt="ProPymes Asesores Legales" width="220" height="56"></a>
+    <nav class="cab-nav" aria-label="Principal">
+      <a href="/index.html"${a("inicio")}>Inicio</a>
+      <div class="cab-desp">
+        <a href="/servicios.html"${a("servicios")} aria-haspopup="true">Servicios ${icono("abajo", "ic ic-s")}</a>
+        <div class="cab-mega"><div class="cab-mega-in">${menuServicios}</div><a class="cab-mega-todo" href="/servicios.html">Ver todos los servicios ${icono("flecha", "ic ic-s")}</a></div>
+      </div>
+      <a href="/nosotros.html"${a("nosotros")}>Nosotros</a>
+      <a href="/blog.html"${a("blog")}>Blog</a>
+      <a href="/trabaja-con-nosotros.html"${a("trabajo")}>Empleo</a>
+      <a href="/contacto.html"${a("contacto")}>Contacto</a>
+    </nav>
+    <div class="cab-acc">
+      <a class="btn btn-linea btn-p" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}<span>Área de cliente</span></a>
+      <a class="btn btn-arena btn-p" href="/contacto.html#formulario">${icono("calendario")}<span>Pedir cita</span></a>
+      <button class="cab-menu" type="button" aria-expanded="false" aria-controls="menu-movil" aria-label="Abrir menú">${icono("menu")}</button>
+    </div>
+  </div>
+  <div class="movil" id="menu-movil" hidden>
+    <nav aria-label="Menú">
+      <a href="/index.html">Inicio</a>
+      <details><summary>Servicios ${icono("abajo", "ic ic-s")}</summary>${SERVICIOS.map(s => `<a href="/servicio-${s.slug}.html">${icono(s.icono)}${esc(s.nombre)}</a>`).join("")}<a href="/servicios.html">Todos los servicios</a></details>
+      <a href="/nosotros.html">Nosotros</a>
+      <a href="/blog.html">Blog</a>
+      <a href="/trabaja-con-nosotros.html">Trabaja con nosotros</a>
+      <a href="/contacto.html">Contacto</a>
+    </nav>
+    <div class="movil-acc">
+      <a class="btn btn-arena" href="/contacto.html#formulario">${icono("calendario")}Pedir cita</a>
+      <a class="btn btn-linea" href="${E.areaCliente}" target="_blank" rel="noopener">${icono("usuario")}Área de cliente</a>
+      <a class="btn btn-linea" href="tel:${E.telefonoLink}">${icono("telefono")}${E.telefono}</a>
+    </div>
+  </div>
+</header>`;
+}
+
+function pie() {
+  return `<footer class="pie">
+  <div class="pie-cta">
+    <div class="pie-cta-in">
+      <div><p class="eyebrow eyebrow-claro">Hablemos</p><h2>¿Le ayudamos con su empresa?</h2><p>Primera consulta sin compromiso, en la oficina, por teléfono o por videollamada.</p></div>
+      <div class="pie-cta-btns">
+        <a class="btn btn-arena" href="/contacto.html#formulario">${icono("calendario")}Pedir cita</a>
+        <a class="btn btn-claro" href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${WHATSAPP}WhatsApp</a>
+      </div>
+    </div>
+  </div>
+  <div class="pie-in">
+    <div class="pie-marca">
+      <img src="/img/logo-vertical-blanco.png" alt="ProPymes Asesores Legales" width="170" height="102">
+      <p>${esc(E.lema)}.</p>
+    </div>
+    <div>
+      <h3>Contacto</h3>
+      <ul class="pie-lista">
+        <li>${icono("ubicacion")}<a href="${E.mapa}" target="_blank" rel="noopener">${esc(E.direccion)}<br>${E.cp} ${E.ciudad}</a></li>
+        <li>${icono("telefono")}<a href="tel:${E.telefonoLink}">${E.telefono}</a></li>
+        <li>${WHATSAPP}<a href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${E.movil}</a></li>
+        <li>${icono("correo")}<a href="mailto:${E.email}">${E.email}</a></li>
+        <li>${icono("reloj")}<span>${esc(E.horario)}</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Servicios</h3>
+      <ul class="pie-enlaces">${SERVICIOS.slice(0, 6).map(s => `<li><a href="/servicio-${s.slug}.html">${esc(s.nombre)}</a></li>`).join("")}<li><a href="/servicios.html">Todos los servicios</a></li></ul>
+    </div>
+    <div>
+      <h3>ProPymes</h3>
+      <ul class="pie-enlaces">
+        <li><a href="/nosotros.html">Nosotros</a></li>
+        <li><a href="/blog.html">Blog</a></li>
+        <li><a href="/trabaja-con-nosotros.html">Trabaja con nosotros</a></li>
+        <li><a href="${E.areaCliente}" target="_blank" rel="noopener">Área de cliente</a></li>
+        <li><a href="/app.html">App para el móvil</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="pie-legal">
+    <p>© <span data-anio>2026</span> ${esc(E.razon)} · NIF ${E.nif}</p>
+    <nav aria-label="Legal"><a href="/aviso-legal.html">Aviso legal</a><a href="/privacidad.html">Política de privacidad</a><a href="/cookies.html">Política de cookies</a></nav>
+  </div>
+</footer>`;
+}
+
+// Bloque reutilizable: cabecera de página interior.
+export const cabeceraPagina = ({ eyebrow, titulo, texto = "", extra = "" }) => `<section class="ph">
+  <div class="ph-in">
+    <p class="eyebrow">${esc(eyebrow)}</p>
+    <h1>${titulo}</h1>
+    ${texto ? `<p class="ph-texto">${texto}</p>` : ""}
+    ${extra}
+  </div>
+</section>`;
