@@ -16,6 +16,7 @@ export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="google-site-verification" content="cV9Rz6IoJyGHmCGfFzMxw2FuWvw9qWhZWVDpRInAfEI">
 <title>${esc(tituloCompleto)}</title>
 <meta name="description" content="${esc(descripcion)}">
 ${indexar ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex, follow">'}

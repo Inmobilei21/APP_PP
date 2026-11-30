@@ -39,6 +39,16 @@ export const REDIRECCIONES = {
 };
 // Secciones enteras de Wix que desaparecen: todo lo que cuelga de ellas va a la página indicada.
 const GRUPOS = [["/blog/", "/blog"], ["/service-page/", "/contacto"], ["/booking-calendar/", "/contacto"], ["/account/", "/"], ["/category/", "/blog"]];
+// Páginas de reserva de Wix (/service-page/asesoramiento-laboral, /booking-calendar/…): cada una a su servicio
+// según las palabras de la dirección; si no se reconoce ninguna, a Contacto.
+const CLAVES_SERVICIO = [["fiscal", "/fiscal"], ["contab", "/contable"], ["laboral", "/laboral"], ["juridic", "/jurídico"],
+  ["proteccion", "/protección"], ["rgpd", "/protección"], ["auditor", "/auditoría"], ["financ", "/financiero"],
+  ["administra", "/administrativo"], ["personaliz", "/personalizado"], ["seguro", "/seguros"], ["emprend", "/emprendedores"], ["subvenc", "/subvenciones"]];
+function servicioDeReserva(ruta) {
+  if (!/^\/(service-page|booking-calendar)\//.test(ruta)) return null;
+  const t = ruta.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return CLAVES_SERVICIO.find(([k]) => t.includes(k))?.[1] || null;
+}
 
 async function archivo(ruta) {
   const f = normalize(join(DIST, ruta));
@@ -86,11 +96,12 @@ export function crearServidor() {
     const host = String(req.headers.host || "").toLowerCase();
     if (host === "propymesasesores.es") { res.writeHead(301, { Location: `https://${DOMINIO}${req.url}` }).end(); return; }
     if (host !== DOMINIO) res.setHeader("X-Robots-Tag", "noindex");
+    else res.setHeader("Strict-Transport-Security", "max-age=31536000");
     let ruta;
     try { ruta = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { res.writeHead(400).end(); return; }
     const query = new URL(req.url, "http://x").search;
     if (ruta.length > 1 && ruta.endsWith("/")) ruta = ruta.replace(/\/+$/, "");
-    const destino = REDIRECCIONES[ruta] || REDIRECCIONES[ruta.toLowerCase()] || GRUPOS.find(([p]) => ruta.startsWith(p))?.[1];
+    const destino = REDIRECCIONES[ruta] || REDIRECCIONES[ruta.toLowerCase()] || servicioDeReserva(ruta) || GRUPOS.find(([p]) => ruta.startsWith(p))?.[1];
     if (destino && destino !== ruta) {
       res.writeHead(301, { Location: encodeURI(destino) + query, "Cache-Control": "public, max-age=86400" }).end();
       return;
