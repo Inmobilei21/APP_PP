@@ -17,8 +17,9 @@ concurrency:
 
 jobs:
   testflight:
-    # macOS 26 con Xcode 26: Apple exige compilar con el SDK de iOS 26 para subir a App Store Connect.
-    runs-on: macos-26
+    # Apple exige compilar con el SDK de iOS 26 (Xcode 26) para subir a App Store Connect.
+    # macos-15 trae Xcode 26 instalado y tiene más disponibilidad que macos-26 (que se quedaba sin máquina).
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       TEAM_ID: 474LY5UQ46
@@ -43,7 +44,8 @@ jobs:
       - name: Xcode más reciente
         run: |
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
-          [ -n "$X" ] && sudo xcode-select -s "$X"
+          [ -n "$X" ] || { echo "::error::No hay Xcode 26 en esta máquina (Apple exige el SDK de iOS 26)"; exit 1; }
+          sudo xcode-select -s "$X"
           xcodebuild -version
       - run: npm ci
       - run: npx cap sync ios
