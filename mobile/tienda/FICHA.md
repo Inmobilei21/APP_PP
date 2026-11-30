@@ -55,6 +55,7 @@ Primera versión de la app de ProPymes Asesores.
 | Tienda | Archivos | Tamaño |
 |---|---|---|
 | Apple · iPhone 6,7"/6,9" | `capturas-iphone/*.png` (5) | 1290 × 2796 |
+| Apple · iPhone 6,1"/6,3" (Dynamic Island, pantalla mediana) | `capturas-iphone-6.3/*.png` (5) | 1179 × 2556 |
 | Google · teléfono | `capturas-android/*.png` (5) | 1080 × 1920 |
 | Google · icono | `icono-512.png` | 512 × 512 |
 | Google · gráfico destacado | `grafico-destacado-1024x500.png` | 1024 × 500 |
