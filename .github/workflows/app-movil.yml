@@ -48,8 +48,10 @@ jobs:
           name: propymes-android
           path: mobile/propymes-asesores.apk
 
+  # Solo a mano (Run workflow): los Mac de GitHub van muy justos y la compilación que cuenta es la de TestFlight.
   ios:
-    runs-on: macos-15
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
     defaults:
       run:
         working-directory: mobile
