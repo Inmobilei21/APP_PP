@@ -4,7 +4,7 @@
   "private": true,
   "description": "App de ProPymes Asesores para iPhone y Android (Capacitor). Abre el área de cliente de app.propymesasesores.es.",
   "scripts": {
-    "assets": "capacitor-assets generate --iconBackgroundColor '#f4ede5' --splashBackgroundColor '#f4ede5' --splashBackgroundColorDark '#07213d'",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#07213d' --splashBackgroundColor '#f4ede5' --splashBackgroundColorDark '#07213d'",
     "sync": "cap sync"
   },
   "dependencies": {

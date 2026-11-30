@@ -9,13 +9,14 @@ const fit = async (buf, w, h) => sharp(buf).resize({ width: w, height: h, fit: "
 const canvas = (size, bg) => sharp({ create: { width: size, height: size, channels: 4, background: bg } });
 
 (async () => {
-  // La P sola: parte izquierda del logo horizontal (hasta la barra vertical)
-  const horiz = await trim("horizontal-arena-marino.png"), meta = await sharp(horiz).metadata();
-  const mark = await sharp(horiz).extract({ left: 0, top: 0, width: Math.round(meta.width * 0.17), height: meta.height }).trim().png().toBuffer();
-  const markIcon = await fit(mark, 620, 620), markFg = await fit(mark, 560, 560);
-  await canvas(1024, CREAM).composite([{ input: markIcon, gravity: "center" }]).png().toFile(path.join(OUT, "icon-only.png"));
-  await canvas(1024, { r: 0, g: 0, b: 0, alpha: 0 }).composite([{ input: markFg, gravity: "center" }]).png().toFile(path.join(OUT, "icon-foreground.png"));
-  await canvas(1024, CREAM).png().toFile(path.join(OUT, "icon-background.png"));
+  // Icono (opción B elegida): P arena + P blanca sobre azul marino con un ligero degradado.
+  const markLight = await sharp(path.join(__dirname, "../public/mark-pp-light.png")).trim().png().toBuffer();
+  const navyBg = () => sharp(Buffer.from(`<svg width="1024" height="1024"><defs><radialGradient id="g" cx="30%" cy="20%" r="95%"><stop offset="0" stop-color="#16406b"/><stop offset=".55" stop-color="${NAVY}"/><stop offset="1" stop-color="#041526"/></radialGradient></defs><rect width="1024" height="1024" fill="url(#g)"/></svg>`));
+  await navyBg().composite([{ input: await fit(markLight, 600, 600), gravity: "center" }]).flatten({ background: NAVY }).png().toFile(path.join(OUT, "icon-only.png"));
+  await canvas(1024, { r: 0, g: 0, b: 0, alpha: 0 }).composite([{ input: await fit(markLight, 540, 540), gravity: "center" }]).png().toFile(path.join(OUT, "icon-foreground.png"));
+  await navyBg().flatten({ background: NAVY }).png().toFile(path.join(OUT, "icon-background.png"));
+  await sharp(path.join(OUT, "icon-only.png")).resize(512, 512).png().toFile(path.join(__dirname, "../mobile/tienda/icono-512.png"));
+  const horiz = await trim("horizontal-arena-marino.png");
   // Arranque: logo horizontal en crema (claro) y vertical blanco/arena en marino (oscuro).
   // En vertical el móvil solo enseña la franja central (~1260 px de ancho): el logo no debe pasar de ~1000.
   await canvas(2732, CREAM).composite([{ input: await fit(horiz, 1000, 1000), gravity: "center" }]).png().toFile(path.join(OUT, "splash.png"));
