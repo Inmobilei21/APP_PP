@@ -521,6 +521,34 @@
   }
   const fotoUrl = () => perfil?.foto ? `/api/pp-cliente/foto?v=${perfil.fotoAt}` : "";
 
+  // Deslizar hacia abajo (estando arriba del todo) cierra el perfil, como las hojas de iPhone.
+  function arrastrarParaCerrar(shell) {
+    const card = shell.querySelector(".ppf-card"), fondo = shell.querySelector(".ppf-fondo");
+    let y0 = null, dy = 0, t0 = 0, arrastrando = false;
+    const soltar = (animar) => { card.style.transition = animar ? "transform .25s cubic-bezier(.2,.9,.3,1)" : ""; card.style.transform = ""; fondo.style.opacity = ""; };
+    card.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1 || card.scrollTop > 0 || e.target.closest("input,button,label")) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); arrastrando = false; card.style.transition = "";
+    }, { passive: true });
+    card.addEventListener("touchmove", e => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (!arrastrando && (dy < 6 || card.scrollTop > 0)) { if (dy < 0) y0 = null; return; }
+      arrastrando = true; e.preventDefault();
+      card.style.transform = `translateY(${Math.max(0, dy)}px)`;
+      fondo.style.opacity = String(Math.max(0.15, 1 - dy / 500));
+    }, { passive: false });
+    card.addEventListener("touchend", () => {
+      if (y0 === null || !arrastrando) { y0 = null; return; }
+      const rapido = dy / Math.max(1, Date.now() - t0) > 0.6;
+      y0 = null;
+      if (dy > 120 || (rapido && dy > 40)) {
+        card.style.transition = "transform .22s ease-in"; card.style.transform = "translateY(110%)"; fondo.style.transition = "opacity .22s"; fondo.style.opacity = "0";
+        setTimeout(() => shell.remove(), 220);
+      } else soltar(true);
+    });
+    card.addEventListener("touchcancel", () => { y0 = null; soltar(true); });
+  }
   async function abrirPerfil() {
     document.querySelector(".ppf-shell")?.remove();
     const shell = document.createElement("div"); shell.className = "ppf-shell logout-scope";
@@ -528,6 +556,7 @@
     document.body.appendChild(shell);
     const cerrar = () => shell.remove();
     shell.querySelector(".ppf-fondo").onclick = cerrar;
+    arrastrarParaCerrar(shell);
     try { perfil = await apiJson("/api/pp-cliente/perfil"); } catch (e) { shell.querySelector(".ppf-card").innerHTML = `<p class="ppf-pie" style="padding:40px 20px">${esc(e.message)}</p>`; return; }
     let movil = null;
     try { movil = window.ppNativo ? await window.ppNativo.estado() : null; } catch {}
