@@ -775,3 +775,23 @@
   }, 500);
   envolver();
 })();
+
+// La app de ProPymes es solo para clientes: el despacho lo lleva todo (clientes de ProPymes incluidos) en la app
+// de Asesoría Molinero. Si entra alguien del equipo, se le indica que vaya allí.
+(() => {
+  const AM = "https://app.asesoriamolinero.es";
+  const esEquipo = () => { try { return Boolean(signedInUser && !["cliente", "demo"].includes(signedInUser.role)); } catch { return false; } };
+  function aviso() {
+    if (document.querySelector(".pp-solo-clientes")) return;
+    const w = document.createElement("div"); w.className = "ppf-banner pp-solo-clientes";
+    w.style.cssText = "align-items:center;background:linear-gradient(150deg,#07213d,#123b66);z-index:4300";
+    w.innerHTML = `<div style="text-align:center"><img src="/app-icon-192.png" alt="" style="width:64px;height:64px;border-radius:16px;margin:4px auto 14px;display:block">
+      <h4>Esta app es para los clientes</h4>
+      <p>La gestión del despacho, también la de los clientes de ProPymes, se lleva en la app de <b>Asesoría Molinero</b>.</p>
+      <div class="ppf-bts"><a class="ppf-no" href="${AM}" style="display:block;padding:14px;border-radius:14px;text-decoration:none;font-weight:700">Ir a la app del despacho</a>
+      <button class="ppf-si" type="button" style="color:#4b5565">Cerrar sesión</button></div></div>`;
+    w.querySelector(".ppf-si").onclick = async () => { try { await apiJson("/api/auth/logout", { method: "POST" }); } catch {} location.reload(); };
+    document.body.appendChild(w);
+  }
+  setInterval(() => { if (esEquipo()) aviso(); else document.querySelector(".pp-solo-clientes")?.remove(); }, 700);
+})();

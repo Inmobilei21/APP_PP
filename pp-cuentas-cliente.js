@@ -130,11 +130,16 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     return ids.length;
   }
   // Respuestas del despacho en el chat de un cliente (destinatario «client:<carpeta>») → al móvil de su cuenta.
+  // Los avisos «clientes» para el equipo (documento enviado por un cliente…) van a la app de Asesoría Molinero,
+  // que es donde trabaja el despacho, si el puente está configurado.
   if (push && !push.__cuentasCliente) {
     const original = push.notify.bind(push);
     push.notify = (userIds, type, payload = {}) => {
       const lista = [].concat(userIds).filter(Boolean), normales = lista.filter(i => !String(i).startsWith("client:"));
-      if (normales.length) original(normales, type, payload);
+      const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clave = String(process.env.PP_PUENTE_CLAVE || "");
+      if (normales.length && type === "clientes" && puente && clave) {
+        fetch(`${puente}/api/puente/aviso-despacho`, { method: "POST", headers: { "Content-Type": "application/json", "X-Clave": clave }, body: JSON.stringify({ titulo: payload.title, texto: payload.body }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+      } else if (normales.length) original(normales, type, payload);
       for (const i of lista.filter(i => String(i).startsWith("client:"))) avisar(String(i).slice(7), "chat", { title: `${payload.title || "Tu asesor"} te ha escrito`, body: payload.body, url: "/#ir=chat" });
     };
     push.__cuentasCliente = true;
@@ -328,6 +333,22 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     }
     if (requestPath === "/api/metadata/clients" && req.method === "GET") {
       json(res, 200, [user.ficha]);
+      return true;
+    }
+    // Chat con el despacho: se lleva en la app de Asesoría Molinero (puente). Sin puente, en esta app.
+    const esChat = (requestPath === "/api/client-chat/messages" && ["GET", "POST"].includes(req.method))
+      || (["/api/client-chat/attachments", "/api/client-chat/read"].includes(requestPath) && req.method === "POST")
+      || (requestPath.startsWith("/api/chat/attachments/") && req.method === "GET");
+    const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clavePuente = String(process.env.PP_PUENTE_CLAVE || "");
+    if (esChat && puente && clavePuente) {
+      (async () => {
+        const cuerpo = req.method === "POST" ? await new Promise((ok, ko) => { const t = []; let n = 0; req.on("data", c => { n += c.length; if (n > 30 * 1024 * 1024) { ko(new Error("grande")); req.destroy(); } else t.push(c); }); req.on("end", () => ok(Buffer.concat(t))); req.on("error", ko); }) : undefined;
+        const r = await fetch(puente + req.url, { method: req.method, body: cuerpo, signal: AbortSignal.timeout(60000),
+          headers: { "X-Clave": clavePuente, "X-Pp-Cliente": encodeURIComponent(carpeta), ...(cuerpo ? { "Content-Type": req.headers["content-type"] || "application/json" } : {}) } });
+        const datos = Buffer.from(await r.arrayBuffer()), cab = { "Content-Type": r.headers.get("content-type") || "application/json", "Cache-Control": "no-store" };
+        if (r.headers.get("content-disposition")) cab["Content-Disposition"] = r.headers.get("content-disposition");
+        res.writeHead(r.status, cab); res.end(datos);
+      })().catch(e => { console.warn("[cuentas-cliente] chat por el puente:", e.message); if (!res.headersSent) json(res, 502, { error: "No se pudo conectar con el despacho. Inténtalo de nuevo." }); });
       return true;
     }
     if (requestPath === "/api/client-chat/messages" && req.method === "GET") {
