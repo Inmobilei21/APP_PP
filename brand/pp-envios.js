@@ -47,7 +47,8 @@ module.exports = function createEnvios({ davRequest, portalDocs, push, adminIds,
   }
 
   async function guardar(user, { client, folder, note, name, data }) {
-    const cliente = buscarCliente(cleanText(client, 200));
+    // Cuenta de cliente: su ficha la pone el servidor (puede no estar en la lista de clientes de la app de PP).
+    const cliente = user && user.role === "cliente" && user.ficha ? user.ficha : buscarCliente(cleanText(client, 200));
     if (!cliente) { console.warn(`[envios] Sin carpeta para «${cleanText(client, 80)}»`); const e = new Error("No se encuentra la carpeta de este cliente."); e.status = 404; throw e; }
     const buffer = Buffer.from(String(data || ""), "base64");
     if (!buffer.length) { const e = new Error("El archivo está vacío."); e.status = 400; throw e; }

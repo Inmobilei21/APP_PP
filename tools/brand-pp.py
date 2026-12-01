@@ -302,7 +302,7 @@ shutil.copy2(BRAND / "pp-cuentas-cliente.js", PP / "pp-cuentas-cliente.js")
 for viejo, nuevo in [
     ('function currentUser(req) {', 'function currentUser(req) {' + eol + '  if (req.ppCliente) return req.ppCliente;'),
     ('resolve(JSON.parse(body || "{}"))', 'resolve(Object.assign(JSON.parse(body || "{}"), req.ppForzar || {}))'),
-    ('const ppCitas = require("./pp-citas")', 'const ppCuentas = require("./pp-cuentas-cliente")({ dataDirectory, loadMetadata, json });' + eol + 'const ppCitas = require("./pp-citas")'),
+    ('const ppCitas = require("./pp-citas")', 'const ppCuentas = require("./pp-cuentas-cliente")({ dataDirectory, loadMetadata, json, davRequest });' + eol + 'const ppCitas = require("./pp-citas")'),
     ('  if (ppDemo(req, res, requestPath)) return;', '  if (ppCuentas(req, res, requestPath)) return;' + eol + '  if (ppDemo(req, res, requestPath)) return;'),
 ]:
     assert srv.count(viejo) == 1, "server.js ha cambiado: revisar el enganche de pp-cuentas-cliente: " + viejo

@@ -1,7 +1,8 @@
 // PP · Cuentas de cliente: acceso real de un cliente (empresa) a SU área, separado de las cuentas del despacho.
 // Las cuentas están en la variable PP_CUENTAS_CLIENTE (Railway), sin contraseñas en claro:
-//   [{ "usuario": "Inmobilei21", "cliente": "INMOBILEI 21, S.L.", "salt": "<hex>", "hash": "<scrypt hex>" }]
-// (hash = scrypt(contraseña, salt, 64) en hexadecimal; "cliente" es el nombre o la carpeta del cliente).
+//   [{ "usuario": "Inmobilei21", "cliente": "Inmobilei 21, S.L", "despacho": "Asesoría Molinero", "salt": "<hex>", "hash": "<scrypt hex>" }]
+// (hash = scrypt(contraseña, salt, 64) en hexadecimal; "cliente" es la ficha de la app o, si el cliente no está
+// dado de alta en la app de PP (clientes de Asesoría Molinero), el nombre exacto de su carpeta en CLIENTES/).
 // Con esta sesión solo se puede: ver su carpeta del servidor (CLIENTES/<su carpeta>), su ficha, su chat
 // con el despacho y enviar documentos a su carpeta. El resto de rutas responden 403.
 // El cliente que viaja en la petición lo pone siempre el servidor (no se puede pedir el de otro).
@@ -11,7 +12,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, json }) {
+module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, json, davRequest }) {
   const COOKIE = "pp_cliente_session", TTL = 30 * 24 * 60 * 60 * 1000;
   const sessionsFile = path.join(dataDirectory, "pp-cliente-sesiones.json");
   const sessions = new Map();   // token → { usuario, expires }
@@ -49,7 +50,7 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     return empieza.length === 1 ? empieza[0] : null;
   }
   function usuarioDe(cuenta) {
-    const c = clienteDe(cuenta.cliente);
+    const c = clienteDe(cuenta.cliente) || (cuenta.despacho ? { id: cuenta.cliente, name: cuenta.cliente, office: cuenta.despacho, active: true, appAccessEnabled: true } : null);
     if (!c) {
       const clave = norma(cuenta.cliente).split(" ")[0].slice(0, 5);
       const parecidos = (loadMetadata().clients || []).filter(x => x && [x.id, x.name].some(v => norma(v).replace(/ /g, "").includes(clave)))
@@ -58,7 +59,7 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       return null;
     }
     const carpeta = c.id || c.name;
-    return { id: `cliente:${norma(cuenta.usuario).replace(/ /g, "")}`, name: c.name || carpeta, role: "cliente", client: carpeta, passwordSet: true };
+    return { id: `cliente:${norma(cuenta.usuario).replace(/ /g, "")}`, name: c.name || carpeta, role: "cliente", client: carpeta, ficha: c, passwordSet: true };
   }
   function sesion(req) {
     const t = token(req), s = t && sessions.get(t);
@@ -84,6 +85,16 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     if (partes.some(p => p === "." || p === ".." || p.includes("\\") || p.includes("\0"))) return false;
     return partes.length >= 2 && partes[0] === "CLIENTES" && partes[1] === carpeta;
   }
+
+  // Al arrancar: ¿existe la carpeta de cada cuenta en el servidor de archivos? (solo se anota en el registro)
+  if (davRequest) setTimeout(() => {
+    for (const cuenta of cuentas()) {
+      const u = usuarioDe(cuenta); if (!u) continue;
+      davRequest(`CLIENTES/${u.client}`, { method: "PROPFIND", headers: { Depth: "0", "Content-Type": "application/xml" } })
+        .then(() => console.log(`[cuentas-cliente] ${cuenta.usuario}: carpeta «CLIENTES/${u.client}» encontrada`))
+        .catch(e => console.warn(`[cuentas-cliente] ${cuenta.usuario}: carpeta «CLIENTES/${u.client}» no accesible (${e.status || e.message})`));
+    }
+  }, 5000);
 
   // Devuelve true si ha respondido. Si deja pasar la petición, marca req.ppCliente (lo devuelve currentUser)
   // y req.ppForzar (readJson lo mezcla en el cuerpo) para que el cliente sea siempre el suyo.
@@ -128,8 +139,7 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       req.ppCliente = user; return false;
     }
     if (requestPath === "/api/metadata/clients" && req.method === "GET") {
-      const ficha = clienteDe(carpeta);
-      json(res, 200, ficha ? [ficha] : []);
+      json(res, 200, [user.ficha]);
       return true;
     }
     if (requestPath === "/api/client-chat/messages" && req.method === "GET") {
