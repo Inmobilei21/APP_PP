@@ -119,6 +119,9 @@ def rebrand(path):
         text = text.replace('href="/manifest.webmanifest?v=5"', 'href="/manifest.webmanifest?v=pp8"')
         text = re.sub(r'(<link rel="stylesheet" href="/styles\.css)(\?v=[^"]*)?"', r'\1\2"><link rel="stylesheet" href="/pp-theme.css?v=pp25"', text, count=1)
     if path.name == "app.js":
+        viejo = 'if(!user)return fallo("Usuario o contraseña incorrectos.");'
+        assert text.count(viejo) == 1, "app.js ha cambiado: revisar el acceso de las cuentas de cliente"
+        text = text.replace(viejo, 'if(!user){boton.disabled=true;boton.classList.add("cargando");try{await apiJson("/api/pp-cliente/login",{method:"POST",body:JSON.stringify({usuario:texto.trim(),password})});location.reload()}catch(reason){boton.disabled=false;boton.classList.remove("cargando");fallo(reason.message||"Usuario o contraseña incorrectos.")}return}', 1)
         text = img_uri("chat-brand-logo").sub(r"\1/app-icon-192.png?v=pp7\2", text)
     path.write_text(recolor(text), encoding="utf8")
 
@@ -245,7 +248,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp27"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp28"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 
@@ -294,6 +297,16 @@ shutil.copy2(BRAND / "pp-citas.js", PP / "pp-citas.js")
 srv = srv.replace('const ppEnvios = require("./pp-envios")', 'const ppCitas = require("./pp-citas")({ push, adminIds, json });' + eol + 'const ppEnvios = require("./pp-envios")', 1)
 srv = srv.replace('  if (ppEnvios.handle(req, res, requestPath)) return;', '  if (ppEnvios.handle(req, res, requestPath)) return;' + eol + '  if (ppCitas.handle(req, res, requestPath)) return;', 1)
 assert "ppCitas.handle" in srv
+# Cuentas de cliente (acceso real de una empresa a su área): sesión propia, limitada a su carpeta y su chat.
+shutil.copy2(BRAND / "pp-cuentas-cliente.js", PP / "pp-cuentas-cliente.js")
+for viejo, nuevo in [
+    ('function currentUser(req) {', 'function currentUser(req) {' + eol + '  if (req.ppCliente) return req.ppCliente;'),
+    ('resolve(JSON.parse(body || "{}"))', 'resolve(Object.assign(JSON.parse(body || "{}"), req.ppForzar || {}))'),
+    ('const ppCitas = require("./pp-citas")', 'const ppCuentas = require("./pp-cuentas-cliente")({ dataDirectory, loadMetadata, json });' + eol + 'const ppCitas = require("./pp-citas")'),
+    ('  if (ppDemo(req, res, requestPath)) return;', '  if (ppCuentas(req, res, requestPath)) return;' + eol + '  if (ppDemo(req, res, requestPath)) return;'),
+]:
+    assert srv.count(viejo) == 1, "server.js ha cambiado: revisar el enganche de pp-cuentas-cliente: " + viejo
+    srv = srv.replace(viejo, nuevo, 1)
 open(PP / "server.js", "w", encoding="utf8", newline="").write(srv)
 
 print("APP_PP generado desde", AM)

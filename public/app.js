@@ -69,7 +69,7 @@ function loginMolinero(users=[]){
     const texto=form.username.value,password=form.password.value;
     if(!texto.trim()||!password)return fallo("Introduce usuario y contraseña.");
     const user=buscarUsuario(texto,lista);
-    if(!user)return fallo("Usuario o contraseña incorrectos.");
+    if(!user){boton.disabled=true;boton.classList.add("cargando");try{await apiJson("/api/pp-cliente/login",{method:"POST",body:JSON.stringify({usuario:texto.trim(),password})});location.reload()}catch(reason){boton.disabled=false;boton.classList.remove("cargando");fallo(reason.message||"Usuario o contraseña incorrectos.")}return}
     boton.disabled=true;boton.classList.add("cargando");
     try{
       const result=await apiJson("/api/auth/login",{method:"POST",body:JSON.stringify({userId:user.id,password})});

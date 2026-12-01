@@ -391,3 +391,24 @@
   document.addEventListener("focusout", () => setTimeout(ajustar, 350));
   ajustar();
 })();
+
+// Cuenta de cliente (pp-cuentas-cliente.js en el servidor): siempre en su área, con su empresa, y sin
+// nada del despacho (ni «Visión como despacho» ni la gestión de usuarios de «Mi cuenta»).
+(() => {
+  const esCliente = () => { try { return Boolean(signedInUser && signedInUser.role === "cliente" && signedInUser.client); } catch { return false; } };
+  const css = document.createElement("style");
+  css.textContent = "body.pp-cuenta-cliente .view-mode-button,body.pp-cuenta-cliente .account-users,body.pp-cuenta-cliente .account-hero>p:last-child{display:none!important}";
+  document.head.appendChild(css);
+  const cerrar = window.closeClientPreview;
+  window.closeClientPreview = function () { if (esCliente()) return; return cerrar.apply(this, arguments); };
+  const tick = () => {
+    if (!esCliente()) { document.body.classList.remove("pp-cuenta-cliente"); return; }
+    document.body.classList.add("pp-cuenta-cliente");
+    try {
+      const cambia = clientPreviewName !== signedInUser.client;
+      if (cambia) clientPreviewName = signedInUser.client;
+      if (cambia || !document.body.classList.contains("client-preview-mode")) window.renderClientPreview();
+    } catch {}
+  };
+  tick(); setInterval(tick, 500);
+})();
