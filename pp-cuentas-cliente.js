@@ -50,7 +50,13 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
   }
   function usuarioDe(cuenta) {
     const c = clienteDe(cuenta.cliente);
-    if (!c) { console.warn(`[cuentas-cliente] No se encuentra el cliente «${cuenta.cliente}»`); return null; }
+    if (!c) {
+      const clave = norma(cuenta.cliente).split(" ")[0].slice(0, 5);
+      const parecidos = (loadMetadata().clients || []).filter(x => x && [x.id, x.name].some(v => norma(v).replace(/ /g, "").includes(clave)))
+        .slice(0, 8).map(x => `«${x.id || ""}» / «${x.name || ""}»${x.active === false ? " (inactivo)" : ""}`);
+      console.warn(`[cuentas-cliente] No se encuentra el cliente «${cuenta.cliente}». Parecidos: ${parecidos.join(", ") || "ninguno"} · total de clientes: ${(loadMetadata().clients || []).length}`);
+      return null;
+    }
     const carpeta = c.id || c.name;
     return { id: `cliente:${norma(cuenta.usuario).replace(/ /g, "")}`, name: c.name || carpeta, role: "cliente", client: carpeta, passwordSet: true };
   }
