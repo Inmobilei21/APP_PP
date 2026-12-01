@@ -290,6 +290,7 @@ async function davRequest(value, options = {}) {
   }
   return response;
 }
+davRequest = require("./pp-dav-puente")(davRequest);
 function xmlDecode(value = "") {
   return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
 }

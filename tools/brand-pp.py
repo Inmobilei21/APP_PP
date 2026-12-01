@@ -299,7 +299,10 @@ srv = srv.replace('  if (ppEnvios.handle(req, res, requestPath)) return;', '  if
 assert "ppCitas.handle" in srv
 # Cuentas de cliente (acceso real de una empresa a su área): sesión propia, limitada a su carpeta y su chat.
 shutil.copy2(BRAND / "pp-cuentas-cliente.js", PP / "pp-cuentas-cliente.js")
+# Servidor de archivos a través de APP.AM (WEBDAV_POR_PUENTE=1): ver pp-dav-puente.js
+shutil.copy2(BRAND / "pp-dav-puente.js", PP / "pp-dav-puente.js")
 for viejo, nuevo in [
+    ('function xmlDecode(value = "") {', 'davRequest = require("./pp-dav-puente")(davRequest);' + eol + 'function xmlDecode(value = "") {'),
     ('function currentUser(req) {', 'function currentUser(req) {' + eol + '  if (req.ppCliente) return req.ppCliente;'),
     ('resolve(JSON.parse(body || "{}"))', 'resolve(Object.assign(JSON.parse(body || "{}"), req.ppForzar || {}))'),
     ('const ppCitas = require("./pp-citas")', 'const ppCuentas = require("./pp-cuentas-cliente")({ dataDirectory, loadMetadata, json, davRequest });' + eol + 'const ppCitas = require("./pp-citas")'),
