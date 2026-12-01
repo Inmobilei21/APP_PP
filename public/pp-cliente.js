@@ -441,6 +441,7 @@
 
   const css = document.createElement("style");
   css.textContent = `
+  html body .client-preview-user .pp-chip-avatar.con-foto{overflow:hidden!important;padding:0!important;font-size:0!important;flex:none;aspect-ratio:1/1;border-radius:50%!important;background-color:#0f2c4d!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
   .ppf-shell{position:fixed;inset:0;z-index:4000;display:flex;align-items:flex-end;justify-content:center}
   .ppf-fondo{position:absolute;inset:0;background:rgba(7,22,40,.48);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:ppfF .25s ease}
   .ppf-card{position:relative;width:100%;max-width:460px;max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;background:#f6f3ee;border-radius:28px 28px 0 0;box-shadow:0 -12px 40px rgba(7,22,40,.25);animation:ppfS .32s cubic-bezier(.2,.9,.3,1);padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));font-family:inherit;color:#0b1d33}
@@ -589,8 +590,17 @@
     if (!perfil) { try { perfil = await apiJson("/api/pp-cliente/perfil"); } catch { return; } }
     document.querySelectorAll(".client-preview-user > span:first-child, .pp-chip-avatar").forEach(el => {
       el.classList.add("pp-chip-avatar");
-      el.innerHTML = perfil.foto ? `<img src="${fotoUrl()}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block">` : esc(iniciales(signedInUser.name));
+      el.classList.toggle("con-foto", Boolean(perfil.foto));
+      // Como fondo y no como <img>: el tema cambia las imágenes de la cabecera por el logo.
+      el.textContent = perfil.foto ? "" : iniciales(signedInUser.name);
+      if (perfil.foto) {
+        el.style.setProperty("background-image", `url("${fotoUrl()}")`, "important");
+        el.style.setProperty("background-size", "cover", "important");
+        el.style.setProperty("background-position", "center", "important");
+        el.style.setProperty("background-repeat", "no-repeat", "important");
+      } else ["background-image", "background-size", "background-position", "background-repeat"].forEach(k => el.style.removeProperty(k));
     });
+    document.querySelectorAll(".client-preview-user .profile-copy small").forEach(el => { el.textContent = "Mi perfil"; });
   }
   // «Perfil» (y cualquier acceso a «Mi cuenta») abre este perfil en las cuentas de cliente.
   const envolver = () => {
@@ -600,6 +610,12 @@
     w.__ppPerfil = true; window.openAccountPanel = w;
   };
   let chipHecho = false;
-  setInterval(() => { envolver(); if (esCliente() && !chipHecho && document.body.classList.contains("client-preview-mode")) { chipHecho = true; ponerChip(); } }, 500);
+  setInterval(() => {
+    envolver();
+    if (!esCliente() || !document.body.classList.contains("client-preview-mode")) return;
+    // El área de cliente se vuelve a dibujar a veces: si el botón ha perdido la foto, se pone otra vez.
+    const chip = document.querySelector(".client-preview-user > span:first-child");
+    if (!chipHecho || (chip && !chip.classList.contains("pp-chip-avatar"))) { chipHecho = true; ponerChip(); }
+  }, 500);
   envolver();
 })();
