@@ -20,10 +20,14 @@ export async function actualizarBlog() {
   const lista = articulos.map(a => ({ title: a.titulo, tituloSeo: a.tituloSeo || "", slugViejo: a.slug, fecha: a.publicado,
     editado: a.editado || a.publicado, excerpt: a.extracto, cover: a.portada || "", html: a.html }));
   // Últimos artículos para la app de clientes (tarjeta «Blog» en el inicio): GET /api/blog/ultimos
-  globalThis.blogUltimos = lista.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 8)
-    .map(p => ({ titulo: p.title.replace(/^[^\p{L}\p{N}¿¡]+/u, "").trim(), fecha: p.fecha, extracto: p.excerpt || "",
+  const ficha = p => ({ slug: p.slugViejo, titulo: p.title.replace(/^[^\p{L}\p{N}¿¡]+/u, "").trim(), fecha: p.fecha, extracto: p.excerpt || "",
       url: `https://www.propymesasesores.es/post/${encodeURI(p.slugViejo)}`,
-      portada: `https://www.propymesasesores.es/img/portadas/${encodeURI(p.slugViejo)}.svg` }));
+      portada: `https://www.propymesasesores.es/img/portadas/${encodeURI(p.slugViejo)}.svg` });
+  const ordenados = lista.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  globalThis.blogUltimos = ordenados.slice(0, 8).map(ficha);
+  // Todos, y el texto de cada uno, para leerlos dentro de la app (GET /api/blog/ultimos?todos=1 y /api/blog/articulo?slug=…)
+  globalThis.blogTodos = ordenados.map(ficha);
+  globalThis.blogArticulos = new Map(ordenados.map(p => [p.slugViejo, { ...ficha(p), html: p.html || "" }]));
   const firma = JSON.stringify(lista);
   if (firma === ultima) return { n: lista.length, cambios: false };
   ultima = firma;

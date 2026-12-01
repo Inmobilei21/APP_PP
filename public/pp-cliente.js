@@ -347,8 +347,8 @@
   }
   function dibujar(caja) {
     const lista = articulos || [];
-    caja.innerHTML = `<div class="pbc-cab"><h3>Blog de ProPymes</h3><a href="${WEB}/blog" target="_blank" rel="noopener">Ver todo ›</a></div>` +
-      (lista.length ? `<div class="pbc-fila">${lista.map(a => `<a class="pbc-art" href="${esc(a.url)}" target="_blank" rel="noopener"><span class="pbc-img" style="background-image:url('${esc(a.portada)}')"></span><span class="pbc-txt"><small>${esc(fecha(a.fecha))}</small><b>${esc(a.titulo)}</b></span></a>`).join("")}</div>` +
+    caja.innerHTML = `<div class="pbc-cab"><h3>Blog de ProPymes</h3><a href="${WEB}/blog" target="_blank" rel="noopener" data-blog-todos>Ver todo ›</a></div>` +
+      (lista.length ? `<div class="pbc-fila">${lista.map(a => `<a class="pbc-art" href="${esc(a.url)}" target="_blank" rel="noopener" data-blog-slug="${esc(a.slug || "")}"><span class="pbc-img" style="background-image:url('${esc(a.portada)}')"></span><span class="pbc-txt"><small>${esc(fecha(a.fecha))}</small><b>${esc(a.titulo)}</b></span></a>`).join("")}</div>` +
         `<div class="pbc-puntos">${lista.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>`
       : `<div class="pbc-fila"><a class="pbc-art" href="${WEB}/blog" target="_blank" rel="noopener"><span class="pbc-txt"><b>Novedades fiscales, plazos y consejos para su empresa</b></span></a></div>`);
     const fila = caja.querySelector(".pbc-fila"), puntos = caja.querySelectorAll(".pbc-puntos i");
@@ -357,6 +357,89 @@
       puntos.forEach((p, k) => p.classList.toggle("on", k === Math.min(i, puntos.length - 1)));
     }, { passive: true });
   }
+  // ---- Lector dentro de la app: los artículos se abren aquí, sin salir al navegador ----
+  const lec = document.createElement("style");
+  lec.textContent = `.ppl-card{min-height:72dvh;padding-bottom:calc(30px + env(safe-area-inset-bottom,0px))!important;background:#fff!important}
+.ppl-bt[hidden]{visibility:hidden;display:grid}
+.ppl-cab{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #f0ebe3}
+.ppl-cab span{font-size:12px;font-weight:800;letter-spacing:.16em;color:#8a7356}
+.ppl-bt{width:38px;height:38px;min-width:38px;aspect-ratio:1/1;flex:none;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:#f4efe7;color:#0b1d33;cursor:pointer}
+.ppl-bt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ppl-asa{width:40px;height:5px;border-radius:3px;background:#ddd5c8;margin:8px auto 0}
+.ppl-portada{display:block;width:100%;aspect-ratio:1200/630;object-fit:cover;background:#0b2340}
+.ppl-art{padding:20px 20px 0;color:#1f2a3a;font-size:17px;line-height:1.65;overflow-wrap:anywhere}
+.ppl-art .ppl-fecha{display:block;font-size:13px;color:#8a7356;font-weight:700;letter-spacing:.04em;margin-bottom:8px}
+.ppl-art h1{margin:0 0 16px;font-size:26px;line-height:1.2;color:#0b1d33}
+.ppl-art h2{font-size:21px;line-height:1.3;margin:28px 0 10px;color:#0b1d33}.ppl-art h3{font-size:18px;margin:22px 0 8px;color:#0b1d33}
+.ppl-art p{margin:0 0 14px}.ppl-art ul,.ppl-art ol{padding-left:22px;margin:0 0 14px}.ppl-art li{margin:0 0 6px}
+.ppl-art img{max-width:100%;height:auto;border-radius:12px}.ppl-art a{color:#94713e}
+.ppl-art table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}.ppl-art td,.ppl-art th{border:1px solid #ece6dc;padding:6px 8px}
+.ppl-art blockquote{margin:0 0 14px;padding:10px 14px;border-left:3px solid #c9a46e;background:#faf7f2;border-radius:0 10px 10px 0}
+.ppl-pie{margin:26px 20px 0;padding:18px;border-radius:18px;background:#f6f3ee;display:grid;gap:10px;text-align:center}
+.ppl-pie p{margin:0;font-size:14.5px;color:#4b5565}
+.ppl-pie button{padding:13px;border-radius:14px;border:0;background:#0d2e52;color:#fff;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+.ppl-lista{list-style:none;margin:0;padding:8px 14px 0;display:grid;gap:12px}
+.ppl-lista button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border:0;border-radius:16px;background:#f8f5f0;cursor:pointer;font:inherit;color:inherit}
+.ppl-lista img{width:96px;flex:none;aspect-ratio:1200/630;object-fit:cover;border-radius:10px;background:#0b2340}
+.ppl-lista small{display:block;font-size:12px;color:#8a7356;margin-bottom:3px}.ppl-lista b{font-size:15px;line-height:1.3;color:#0b1d33}
+.ppl-carga{padding:60px 20px;text-align:center;color:#8a7356}`;
+  document.head.appendChild(lec);
+  const ICO = { x: '<path d="M6 6l12 12M18 6 6 18"/>', compartir: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>', atras: '<path d="M15 5l-7 7 7 7"/>' };
+  const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
+  // Limpia el HTML del artículo (sin scripts, iframes ni eventos) antes de mostrarlo.
+  function limpio(html) {
+    const doc = new DOMParser().parseFromString(`<div>${html || ""}</div>`, "text/html"), raiz = doc.body.firstElementChild;
+    raiz.querySelectorAll("script,style,iframe,object,embed,form,input,button,link,meta").forEach(n => n.remove());
+    raiz.querySelectorAll("*").forEach(n => { for (const at of [...n.attributes]) { const v = at.value.trim().toLowerCase(); if (at.name.startsWith("on") || ((at.name === "href" || at.name === "src") && v.startsWith("javascript:"))) n.removeAttribute(at.name); } });
+    raiz.querySelectorAll("a[href]").forEach(a => { a.target = "_blank"; a.rel = "noopener"; });
+    raiz.querySelectorAll("h1").forEach(h => { const h2 = doc.createElement("h2"); h2.innerHTML = h.innerHTML; h.replaceWith(h2); });
+    return raiz.innerHTML;
+  }
+  function hoja(titulo) {
+    document.querySelector(".ppl-shell")?.remove();
+    const shell = document.createElement("div"); shell.className = "ppf-shell ppl-shell";
+    shell.innerHTML = `<div class="ppf-fondo"></div><section class="ppf-card ppl-card" role="dialog" aria-label="${esc(titulo)}"><div class="ppl-asa"></div><div class="ppl-cab"><button class="ppl-bt ppl-atras" type="button" aria-label="Volver" hidden>${ico("atras")}</button><span>${esc(titulo)}</span><button class="ppl-bt ppl-x" type="button" aria-label="Cerrar">${ico("x")}</button></div><div class="ppl-cuerpo"><p class="ppl-carga">Cargando…</p></div></section>`;
+    document.body.appendChild(shell);
+    const cerrar = () => shell.remove();
+    shell.querySelector(".ppf-fondo").onclick = cerrar; shell.querySelector(".ppl-x").onclick = cerrar;
+    window.ppArrastrarParaCerrar?.(shell);
+    return shell;
+  }
+  async function abrirArticulo(slug, ficha, desdeLista) {
+    const shell = desdeLista || hoja("BLOG"), cuerpo = shell.querySelector(".ppl-cuerpo"), card = shell.querySelector(".ppl-card");
+    cuerpo.innerHTML = '<p class="ppl-carga">Cargando artículo…</p>'; card.scrollTop = 0;
+    const atras = shell.querySelector(".ppl-atras");
+    if (desdeLista) { atras.hidden = false; atras.onclick = () => abrirLista(shell); }
+    let a;
+    try { const r = await fetch(`${WEB}/api/blog/articulo?slug=${encodeURIComponent(slug)}`); if (!r.ok) throw 0; a = await r.json(); }
+    catch { cuerpo.innerHTML = `<div class="ppl-pie"><p>No se ha podido cargar el artículo. Comprueba la conexión.</p><button type="button">Reintentar</button></div>`; cuerpo.querySelector("button").onclick = () => abrirArticulo(slug, ficha, desdeLista); return; }
+    cuerpo.innerHTML = `<img class="ppl-portada" src="${esc(a.portada || ficha?.portada || "")}" alt="">
+      <article class="ppl-art"><span class="ppl-fecha">${esc(fecha(a.fecha))}</span><h1>${esc(a.titulo)}</h1>${limpio(a.html)}</article>
+      <div class="ppl-pie"><p>¿Tienes dudas sobre cómo te afecta? Escríbenos y te lo explicamos.</p><button type="button" class="ppl-escribir">Escribir a mi asesor</button>
+      ${navigator.share ? '<button type="button" class="ppl-compartir" style="background:#fff;color:#0d2e52;border:1px solid #e3dccf">Compartir artículo</button>' : ""}</div>`;
+    cuerpo.querySelector(".ppl-escribir").onclick = () => { shell.remove(); (document.querySelector(".client-mobile-tabbar [data-tab='chat'], [data-client-tab='chat']") || [...document.querySelectorAll("button")].find(b => b.offsetParent && /^\s*Mensajes\s*$/.test(b.textContent)))?.click(); };
+    cuerpo.querySelector(".ppl-compartir")?.addEventListener("click", () => navigator.share({ title: a.titulo, url: a.url }).catch(() => {}));
+    // Enlaces a otros artículos del blog: también dentro de la app.
+    cuerpo.querySelectorAll('.ppl-art a[href*="propymesasesores.es/post/"]').forEach(l => l.addEventListener("click", ev => {
+      ev.preventDefault(); const s2 = decodeURI(l.getAttribute("href").split("/post/")[1] || "").replace(/[?#].*$/, ""); if (s2) abrirArticulo(s2, null, desdeLista);
+    }));
+  }
+  async function abrirLista(existente) {
+    const shell = existente || hoja("BLOG"), cuerpo = shell.querySelector(".ppl-cuerpo");
+    shell.querySelector(".ppl-atras").hidden = true; shell.querySelector(".ppl-card").scrollTop = 0;
+    cuerpo.innerHTML = '<p class="ppl-carga">Cargando artículos…</p>';
+    let lista = [];
+    try { const r = await fetch(`${WEB}/api/blog/ultimos?todos=1`); lista = (await r.json()).articulos || []; } catch {}
+    if (!lista.length) { cuerpo.innerHTML = '<p class="ppl-carga">No se han podido cargar los artículos.</p>'; return; }
+    cuerpo.innerHTML = `<h2 style="margin:16px 20px 12px;font-size:24px;color:#0b1d33">Blog de ProPymes</h2><ul class="ppl-lista">${lista.map((a, i) => `<li><button type="button" data-i="${i}"><img src="${esc(a.portada)}" alt="" loading="lazy"><span><small>${esc(fecha(a.fecha))}</small><b>${esc(a.titulo)}</b></span></button></li>`).join("")}</ul>`;
+    cuerpo.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const a = lista[Number(b.dataset.i)]; abrirArticulo(a.slug, a, shell); });
+  }
+  document.addEventListener("click", ev => {
+    const art = ev.target.closest?.(".pp-blog-carrusel [data-blog-slug]"), todos = ev.target.closest?.(".pp-blog-carrusel [data-blog-todos]");
+    if (art && art.dataset.blogSlug) { ev.preventDefault(); abrirArticulo(art.dataset.blogSlug, (articulos || []).find(a => a.slug === art.dataset.blogSlug)); }
+    else if (todos && (articulos || []).length) { ev.preventDefault(); abrirLista(); }
+  });
+
   function poner(refrescar) {
     if (document.body.classList.contains("pp-molinero")) { document.querySelectorAll(".pp-blog-carrusel").forEach(n => n.remove()); return; }
     const ayuda = document.querySelector(".client-help-card");
@@ -549,6 +632,7 @@
     });
     card.addEventListener("touchcancel", () => { y0 = null; soltar(true); });
   }
+  window.ppArrastrarParaCerrar = arrastrarParaCerrar;
   async function abrirPerfil() {
     document.querySelector(".ppf-shell")?.remove();
     const shell = document.createElement("div"); shell.className = "ppf-shell logout-scope";

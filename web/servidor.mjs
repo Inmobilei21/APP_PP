@@ -100,8 +100,16 @@ export function crearServidor() {
     }
     if (ruta === "/api/consulta") { await consulta(req, res); return; }
     if (ruta === "/api/blog/ultimos") {
+      const todos = new URL(req.url, "http://x").searchParams.has("todos");
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" })
-        .end(JSON.stringify({ articulos: globalThis.blogUltimos || [] }));
+        .end(JSON.stringify({ articulos: (todos ? globalThis.blogTodos : globalThis.blogUltimos) || [] }));
+      return;
+    }
+    // Un artículo completo, para leerlo dentro de la app de clientes sin salir al navegador.
+    if (ruta === "/api/blog/articulo") {
+      const a = globalThis.blogArticulos?.get(new URL(req.url, "http://x").searchParams.get("slug") || "");
+      res.writeHead(a ? 200 : 404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" })
+        .end(JSON.stringify(a || { error: "Artículo no encontrado" }));
       return;
     }
     // La app del despacho avisa al publicar o retirar un artículo: el blog se actualiza al momento.
