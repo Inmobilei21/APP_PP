@@ -382,7 +382,7 @@ const portalDocs = require("./portal-docs")({ dataDirectory, davRequest, parseDa
 
 const push = require("./push")({ dataDirectory, json, readJson, requireUser });
 const adminIds = (except) => loadUsers().filter(item => item.role === "admin" && item.id !== except).map(item => item.id);
-const ppCuentas = require("./pp-cuentas-cliente")({ dataDirectory, loadMetadata, json, davRequest });
+const ppCuentas = require("./pp-cuentas-cliente")({ dataDirectory, loadMetadata, json, davRequest, push });
 const ppCitas = require("./pp-citas")({ push, adminIds, json });
 const ppEnvios = require("./pp-envios")({ davRequest, portalDocs, push, adminIds, loadMetadata, cleanText, readJson, json, requireUser });
 const preview = text => String(text || "").replace(/\s+/g, " ").trim().slice(0, 140);

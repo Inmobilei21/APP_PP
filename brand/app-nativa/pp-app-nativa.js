@@ -60,6 +60,17 @@
     store.set("");
   }
 
+  // Para el perfil de las cuentas de cliente (pp-cliente.js): estado y activación de este dispositivo.
+  window.ppNativo = {
+    activar, desactivar,
+    async estado() {
+      if (!Push) return { disponible: false, on: false, perm: "denied" };
+      const perm = (await Push.checkPermissions()).receive;
+      let registrado = false;
+      try { registrado = (await apiJson(`/api/push/nativo?token=${encodeURIComponent(store.get())}`)).registered; } catch {}
+      return { disponible: true, on: registrado && perm === "granted", perm };
+    }
+  };
   // Al entrar: si ya tenía permiso, se renueva el registro (el token puede cambiar).
   async function renovar() {
     if (!Push || !signedInUser || signedInUser.role === "demo") return;

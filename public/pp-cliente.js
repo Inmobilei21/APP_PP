@@ -412,3 +412,194 @@
   };
   tick(); setInterval(tick, 500);
 })();
+
+// Perfil de las cuentas de cliente: foto, avisos en el móvil (blog, declaraciones, chat y plazos) y cierre de sesión.
+// La foto se guarda también en su carpeta del despacho (.foto-perfil.jpg) y la ve la app de Asesoría Molinero.
+(() => {
+  const esCliente = () => { try { return Boolean(signedInUser && signedInUser.role === "cliente"); } catch { return false; } };
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ICON = {
+    blog: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    declaraciones: '<path d="M7 3h7l5 5v13H7z"/><path d="m10 14 2 2 4-4"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    plazos: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'
+  };
+  const DESC = {
+    blog: "Cuando publiquemos un artículo nuevo",
+    declaraciones: "Cuando presentemos una declaración tuya",
+    chat: "Cuando tu asesor te escriba",
+    plazos: "5 días antes de cada vencimiento y el mismo día"
+  };
+  const QUITAR = {
+    blog: "No te avisaremos de los artículos nuevos del blog.",
+    declaraciones: "No te avisaremos cuando presentemos tus declaraciones. Las seguirás viendo en tus documentos.",
+    chat: "No te avisaremos cuando tu asesor te escriba. Tendrás que entrar en Mensajes para ver si hay respuesta.",
+    plazos: "No te recordaremos los vencimientos de impuestos. Podrías no enviarnos a tiempo algún documento."
+  };
+  const iniciales = n => String(n || "").replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "·";
+  let perfil = null;
+
+  const css = document.createElement("style");
+  css.textContent = `
+  .ppf-shell{position:fixed;inset:0;z-index:4000;display:flex;align-items:flex-end;justify-content:center}
+  .ppf-fondo{position:absolute;inset:0;background:rgba(7,22,40,.48);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:ppfF .25s ease}
+  .ppf-card{position:relative;width:100%;max-width:460px;max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;background:#f6f3ee;border-radius:28px 28px 0 0;box-shadow:0 -12px 40px rgba(7,22,40,.25);animation:ppfS .32s cubic-bezier(.2,.9,.3,1);padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));font-family:inherit;color:#0b1d33}
+  @media(min-width:700px){.ppf-shell{align-items:center}.ppf-card{border-radius:28px;max-height:88vh}}
+  @keyframes ppfF{from{opacity:0}}@keyframes ppfS{from{transform:translateY(40px);opacity:0}}
+  .ppf-hero{display:block!important;position:relative;padding:26px 22px 30px;color:#fff;text-align:center;background:radial-gradient(120% 90% at 100% 0%,#1d4e80 0%,transparent 60%),linear-gradient(150deg,#07213d 0%,#0d2e52 60%,#123b66 100%);border-radius:28px 28px 26px 26px;overflow:hidden}
+  .ppf-hero::after{content:"";position:absolute;right:-40px;bottom:-60px;width:220px;height:220px;border-radius:50%;border:34px solid rgba(214,184,140,.10);pointer-events:none}
+  .ppf-asa{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.35);margin:-12px auto 14px}
+  .ppf-x{position:absolute;top:16px;right:16px;z-index:2;width:38px;height:38px;min-width:38px;min-height:38px;aspect-ratio:1/1;flex:none;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .ppf-x svg{width:18px;height:18px;display:block}
+  .ppf-x:active{transform:scale(.94)}
+  .ppf-eyebrow{margin:0 0 16px;font-size:11px;font-weight:800;letter-spacing:.2em;color:#d9c3a0}
+  .ppf-avatar{position:relative;width:104px;height:104px;margin:0 auto 14px;border-radius:50%;padding:4px;background:linear-gradient(140deg,#e9d6b6,#b8955f)}
+  .ppf-avatar>div{width:100%;height:100%;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#0f2c4d;color:#f1e4cf;font-size:34px;font-weight:800;letter-spacing:.02em}
+  .ppf-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .ppf-cam{position:absolute;right:0;bottom:2px;width:36px;height:36px;aspect-ratio:1/1;padding:0;border-radius:50%;border:3px solid #0d2e52;background:#f6f3ee;color:#0b1d33;display:grid;place-items:center;cursor:pointer}
+  .ppf-cam svg{width:17px;height:17px}
+  .ppf-nombre{display:block;writing-mode:horizontal-tb;margin:0;font-size:23px;line-height:1.2;font-weight:800;color:#fff;overflow-wrap:anywhere}
+  .ppf-sub{margin:6px 0 0;font-size:14px;color:#c9d6e6}
+  .ppf-fotoacc{display:flex;gap:8px;justify-content:center;margin-top:14px}
+  .ppf-fotoacc button{font:600 13px/1 inherit;font-family:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+  .ppf-sec{margin:22px 18px 8px;font-size:11px;font-weight:800;letter-spacing:.16em;color:#8a7356;text-transform:uppercase}
+  .ppf-box{margin:0 14px;background:#fff;border-radius:20px;box-shadow:0 1px 0 rgba(11,29,51,.04),0 8px 24px rgba(11,29,51,.06);overflow:hidden}
+  .ppf-row{display:flex;align-items:center;gap:13px;padding:14px 16px;margin:0;cursor:pointer}
+  .ppf-row+.ppf-row{border-top:1px solid #f0ebe3}
+  .ppf-ic{width:40px;height:40px;flex:none;border-radius:13px;display:grid;place-items:center;background:#f4ede2;color:#8a6a3e}
+  .ppf-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ppf-tx{flex:1;min-width:0;display:grid;gap:2px}
+  .ppf-tx strong{font-size:15px;font-weight:700;color:#0b1d33}
+  .ppf-tx small{font-size:12.5px;color:#6d7686;line-height:1.35}
+  .ppf-sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:#d9dde4;position:relative;cursor:pointer;transition:background .2s;margin:0}
+  .ppf-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .2s}
+  .ppf-sw:checked{background:#0d2e52}.ppf-sw:checked::after{transform:translateX(20px)}
+  .ppf-sw:disabled{opacity:.5}
+  .ppf-movil{margin:0 14px 12px;padding:14px 16px;border-radius:18px;background:#0d2e52;color:#fff;display:flex;gap:12px;align-items:center}
+  .ppf-movil p{margin:0;flex:1;font-size:13.5px;line-height:1.4;color:#dfe7f1}.ppf-movil strong{display:block;color:#fff;font-size:14.5px;margin-bottom:2px}
+  .ppf-movil button{flex:none;font:700 13px/1 inherit;font-family:inherit;padding:10px 14px;border-radius:999px;border:0;background:#e9d6b6;color:#0b1d33;cursor:pointer}
+  .ppf-msg{margin:10px 18px 0;font-size:13px;color:#b42318;min-height:0}
+  .ppf-salir{display:block;width:calc(100% - 28px);margin:22px 14px 0;padding:15px;border-radius:16px;border:1px solid #ecd5d1;background:#fff;color:#b42318;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+  .ppf-pie{margin:14px 0 0;text-align:center;font-size:12px;color:#9aa1ad}
+  .ppf-banner{position:fixed;inset:0;z-index:4100;display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));background:rgba(7,22,40,.35)}
+  .ppf-banner>div{width:100%;max-width:420px;background:#fff;border-radius:24px;padding:22px 20px 18px;box-shadow:0 18px 50px rgba(7,22,40,.3);animation:ppfS .28s cubic-bezier(.2,.9,.3,1)}
+  .ppf-banner .ppf-ic{margin-bottom:12px;background:#fdeceb;color:#b42318}
+  .ppf-banner h4{margin:0 0 6px;font-size:18px;color:#0b1d33}.ppf-banner p{margin:0 0 18px;font-size:14.5px;line-height:1.45;color:#4b5565}
+  .ppf-banner .ppf-bts{display:grid;gap:8px}
+  .ppf-banner button{padding:14px;border-radius:14px;border:0;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+  .ppf-banner .ppf-si{background:#f6f3ee;color:#b42318}.ppf-banner .ppf-no{background:#0d2e52;color:#fff}
+  `;
+  document.head.appendChild(css);
+
+  const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  function confirmar(tipo, etiqueta) {
+    return new Promise(resolve => {
+      const b = document.createElement("div"); b.className = "ppf-banner"; b.setAttribute("role", "alertdialog");
+      b.innerHTML = `<div><span class="ppf-ic">${svg(ICON[tipo])}</span><h4>¿Seguro que quieres desactivar «${esc(etiqueta)}»?</h4><p>${esc(QUITAR[tipo])} Puedes volver a activarlo cuando quieras.</p><div class="ppf-bts"><button class="ppf-no" type="button">Mantener avisos</button><button class="ppf-si" type="button">Sí, desactivar</button></div></div>`;
+      const fin = v => { b.remove(); resolve(v); };
+      b.querySelector(".ppf-no").onclick = () => fin(false); b.querySelector(".ppf-si").onclick = () => fin(true);
+      b.addEventListener("click", e => { if (e.target === b) fin(false); });
+      document.body.appendChild(b); b.querySelector(".ppf-no").focus();
+    });
+  }
+  // Recorta al centro y reduce a 512 px (JPG) antes de subir.
+  function prepararFoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const lado = Math.min(img.naturalWidth, img.naturalHeight), t = Math.min(512, lado), c = document.createElement("canvas");
+        c.width = c.height = t;
+        c.getContext("2d").drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, t, t);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL("image/jpeg", 0.86).split(",")[1]);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la imagen. Prueba con otra foto.")); };
+      img.src = url;
+    });
+  }
+  const fotoUrl = () => perfil?.foto ? `/api/pp-cliente/foto?v=${perfil.fotoAt}` : "";
+
+  async function abrirPerfil() {
+    document.querySelector(".ppf-shell")?.remove();
+    const shell = document.createElement("div"); shell.className = "ppf-shell logout-scope";
+    shell.innerHTML = `<div class="ppf-fondo"></div><section class="ppf-card" role="dialog" aria-label="Mi perfil"><p class="ppf-pie" style="padding:40px 0">Cargando…</p></section>`;
+    document.body.appendChild(shell);
+    const cerrar = () => shell.remove();
+    shell.querySelector(".ppf-fondo").onclick = cerrar;
+    try { perfil = await apiJson("/api/pp-cliente/perfil"); } catch (e) { shell.querySelector(".ppf-card").innerHTML = `<p class="ppf-pie" style="padding:40px 20px">${esc(e.message)}</p>`; return; }
+    let movil = null;
+    try { movil = window.ppNativo ? await window.ppNativo.estado() : null; } catch {}
+    pintar(shell, movil);
+  }
+  function pintar(shell, movil) {
+    const nombre = signedInUser.name || signedInUser.client, card = shell.querySelector(".ppf-card"), avisosOn = !movil || movil.on;
+    card.innerHTML = `
+      <div class="ppf-hero"><div class="ppf-asa"></div>
+        <button class="ppf-x" type="button" aria-label="Cerrar">${svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>')}</button>
+        <p class="ppf-eyebrow">MI PERFIL</p>
+        <div class="ppf-avatar"><div>${perfil.foto ? `<img src="${fotoUrl()}" alt="">` : esc(iniciales(nombre))}</div>
+          <button class="ppf-cam" type="button" aria-label="${perfil.foto ? "Cambiar foto" : "Añadir foto"}">${svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/>')}</button></div>
+        <h2 class="ppf-nombre">${esc(nombre)}</h2>
+        <p class="ppf-sub">Cliente de ${esc(perfil.despacho)}</p>
+        <div class="ppf-fotoacc">${perfil.foto ? '<button type="button" data-f="cambiar">Cambiar foto</button><button type="button" data-f="quitar">Quitar</button>' : '<button type="button" data-f="cambiar">Añadir foto de perfil</button>'}</div>
+        <input type="file" accept="image/*" hidden>
+      </div>
+      <p class="ppf-msg" role="status"></p>
+      <h3 class="ppf-sec">Avisos en el móvil</h3>
+      ${movil && !movil.on ? `<div class="ppf-movil"><p><strong>Notificaciones desactivadas</strong>${movil.perm === "denied" ? "Están bloqueadas: actívalas en Ajustes › Notificaciones › ProPymes." : "Actívalas para recibir los avisos que elijas."}</p>${movil.perm === "denied" ? "" : '<button type="button" class="ppf-activar">Activar</button>'}</div>` : ""}
+      <div class="ppf-box">${Object.entries(perfil.tipos).map(([k, label]) => `<label class="ppf-row"><span class="ppf-ic">${svg(ICON[k])}</span><span class="ppf-tx"><strong>${esc(label)}</strong><small>${esc(DESC[k])}</small></span><input class="ppf-sw" type="checkbox" data-aviso="${k}"${perfil.avisos[k] !== false ? " checked" : ""}${avisosOn ? "" : " disabled"}></label>`).join("")}</div>
+      <button class="ppf-salir logout-button" type="button">Cerrar sesión</button>
+      <p class="ppf-pie">${esc(perfil.despacho)} · Área de cliente</p>`;
+    const msg = card.querySelector(".ppf-msg"), input = card.querySelector('input[type="file"]');
+    card.querySelector(".ppf-x").onclick = () => shell.remove();
+    const elegir = () => input.click();
+    card.querySelector(".ppf-cam").onclick = elegir;
+    card.querySelector('[data-f="cambiar"]').onclick = elegir;
+    input.onchange = async () => {
+      const file = input.files?.[0]; if (!file) return;
+      msg.style.color = "#6d7686"; msg.textContent = "Subiendo foto…";
+      try { const data = await prepararFoto(file); Object.assign(perfil, await apiJson("/api/pp-cliente/foto", { method: "PUT", body: JSON.stringify({ data }) })); pintar(shell, movil); ponerChip(); }
+      catch (e) { msg.style.color = ""; msg.textContent = e.message || "No se pudo subir la foto."; }
+    };
+    card.querySelector('[data-f="quitar"]')?.addEventListener("click", async () => {
+      try { Object.assign(perfil, await apiJson("/api/pp-cliente/foto", { method: "DELETE" })); pintar(shell, movil); ponerChip(); }
+      catch (e) { msg.textContent = e.message; }
+    });
+    card.querySelector(".ppf-activar")?.addEventListener("click", async ev => {
+      ev.target.disabled = true; msg.textContent = "";
+      try { await window.ppNativo.activar(); movil = await window.ppNativo.estado(); pintar(shell, movil); }
+      catch (e) { ev.target.disabled = false; msg.style.color = ""; msg.textContent = e.message; }
+    });
+    card.querySelectorAll("[data-aviso]").forEach(sw => sw.addEventListener("change", async () => {
+      const k = sw.dataset.aviso;
+      if (!sw.checked && !(await confirmar(k, perfil.tipos[k]))) { sw.checked = true; return; }
+      sw.disabled = true; msg.textContent = "";
+      try { perfil.avisos = (await apiJson("/api/pp-cliente/avisos", { method: "PUT", body: JSON.stringify({ [k]: sw.checked }) })).avisos; }
+      catch (e) { sw.checked = !sw.checked; msg.style.color = ""; msg.textContent = e.message; }
+      sw.disabled = false;
+    }));
+    card.querySelector(".ppf-salir").onclick = async () => {
+      try { await apiJson("/api/auth/logout", { method: "POST" }); } catch {}
+      location.reload();
+    };
+  }
+  // La foto también en el botón de la cabecera del área de cliente (donde salen las iniciales).
+  async function ponerChip() {
+    if (!esCliente()) return;
+    if (!perfil) { try { perfil = await apiJson("/api/pp-cliente/perfil"); } catch { return; } }
+    document.querySelectorAll(".client-preview-user > span:first-child, .pp-chip-avatar").forEach(el => {
+      el.classList.add("pp-chip-avatar");
+      el.innerHTML = perfil.foto ? `<img src="${fotoUrl()}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block">` : esc(iniciales(signedInUser.name));
+    });
+  }
+  // «Perfil» (y cualquier acceso a «Mi cuenta») abre este perfil en las cuentas de cliente.
+  const envolver = () => {
+    const actual = window.openAccountPanel;
+    if (typeof actual !== "function" || actual.__ppPerfil) return;
+    const w = function () { if (esCliente()) return abrirPerfil(); return actual.apply(this, arguments); };
+    w.__ppPerfil = true; window.openAccountPanel = w;
+  };
+  let chipHecho = false;
+  setInterval(() => { envolver(); if (esCliente() && !chipHecho && document.body.classList.contains("client-preview-mode")) { chipHecho = true; ponerChip(); } }, 500);
+  envolver();
+})();

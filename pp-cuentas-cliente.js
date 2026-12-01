@@ -12,7 +12,19 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, json, davRequest }) {
+// Perfil del cliente: foto (se guarda también en su carpeta como «.foto-perfil.jpg», que ve la app del despacho)
+// y avisos que quiere recibir en el móvil: blog, declaraciones presentadas, chat y plazos.
+const AVISOS = { blog: "Artículos del blog", declaraciones: "Declaraciones presentadas", chat: "Mensajes del despacho", plazos: "Plazos y vencimientos" };
+// Vencimientos trimestrales y Renta: aviso 5 días antes y el mismo día (9:00, hora de Madrid).
+const PLAZOS = [
+  { mes: 1, dia: 30, texto: "Declaraciones del 4.º trimestre y resúmenes anuales (303, 390, 130, 111, 115…)" },
+  { mes: 4, dia: 20, texto: "Declaraciones del 1.er trimestre (303, 130, 111, 115…)" },
+  { mes: 6, dia: 30, texto: "Declaración de la Renta" },
+  { mes: 7, dia: 20, texto: "Declaraciones del 2.º trimestre (303, 130, 111, 115…)" },
+  { mes: 10, dia: 20, texto: "Declaraciones del 3.er trimestre (303, 130, 111, 115…)" }
+];
+
+module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, json, davRequest, push }) {
   const COOKIE = "pp_cliente_session", TTL = 30 * 24 * 60 * 60 * 1000;
   const sessionsFile = path.join(dataDirectory, "pp-cliente-sesiones.json");
   const sessions = new Map();   // token → { usuario, expires }
@@ -78,6 +90,57 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       req.on("error", reject);
     });
   }
+  // ---- Perfil: avisos y foto ----
+  const perfilesFile = path.join(dataDirectory, "pp-cliente-perfiles.json");
+  const fotosDir = path.join(dataDirectory, "pp-cliente-fotos");
+  const perfiles = () => { try { return JSON.parse(fs.readFileSync(perfilesFile, "utf8")) || {}; } catch { return {}; } };
+  const guardarPerfiles = d => { fs.mkdirSync(dataDirectory, { recursive: true }); const tmp = `${perfilesFile}.tmp`; fs.writeFileSync(tmp, JSON.stringify(d), { mode: 0o600 }); fs.renameSync(tmp, perfilesFile); };
+  const avisosDe = id => ({ ...Object.fromEntries(Object.keys(AVISOS).map(k => [k, true])), ...((perfiles()[id] || {}).avisos || {}) });
+  const fotoFile = id => path.join(fotosDir, id.replace(/[^a-z0-9]/gi, "_") + ".jpg");
+  // Usuarios (cuentas de cliente) de una carpeta, o de todas si no se indica.
+  const usuariosDe = carpeta => cuentas().map(usuarioDe).filter(u => u && (!carpeta || norma(u.client) === norma(carpeta)));
+  function avisar(carpeta, tipo, { title, body, url = "/" } = {}) {
+    if (!push || !AVISOS[tipo]) return 0;
+    const ids = usuariosDe(carpeta).filter(u => avisosDe(u.id)[tipo] !== false).map(u => u.id);
+    if (ids.length) push.notify(ids, "clientes", { title, body, url, tag: `cliente-${tipo}` });
+    return ids.length;
+  }
+  // Respuestas del despacho en el chat de un cliente (destinatario «client:<carpeta>») → al móvil de su cuenta.
+  if (push && !push.__cuentasCliente) {
+    const original = push.notify.bind(push);
+    push.notify = (userIds, type, payload = {}) => {
+      const lista = [].concat(userIds).filter(Boolean), normales = lista.filter(i => !String(i).startsWith("client:"));
+      if (normales.length) original(normales, type, payload);
+      for (const i of lista.filter(i => String(i).startsWith("client:"))) avisar(String(i).slice(7), "chat", { title: `${payload.title || "Tu asesor"} te ha escrito`, body: payload.body, url: "/#ir=chat" });
+    };
+    push.__cuentasCliente = true;
+  }
+  // Plazos: comprobación cada hora; cada aviso se manda una sola vez.
+  const plazosFile = path.join(dataDirectory, "pp-cliente-plazos.json");
+  function revisarPlazos() {
+    try {
+      const ahora = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Madrid" }));
+      if (ahora.getHours() < 9) return;
+      let hechos = {}; try { hechos = JSON.parse(fs.readFileSync(plazosFile, "utf8")) || {}; } catch {}
+      const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      for (const p of PLAZOS) {
+        const fecha = new Date(ahora.getFullYear(), p.mes - 1, p.dia), dias = Math.round((fecha - hoy) / 86400000);
+        if (dias !== 5 && dias !== 0) continue;
+        const clave = `${fecha.toISOString().slice(0, 10)}-${dias}`;
+        if (hechos[clave]) continue;
+        hechos[clave] = Date.now();
+        const fechaTxt = fecha.toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+        avisar("", "plazos", { title: dias ? `Quedan 5 días · ${fechaTxt}` : `Hoy termina el plazo · ${fechaTxt}`, body: `${p.texto}. Si nos falta algún documento, envíanoslo desde la app.`, url: "/" });
+      }
+      fs.mkdirSync(dataDirectory, { recursive: true }); fs.writeFileSync(plazosFile, JSON.stringify(hechos));
+    } catch (e) { console.warn("[cuentas-cliente] plazos:", e.message); }
+  }
+  setInterval(revisarPlazos, 60 * 60 * 1000).unref?.(); setTimeout(revisarPlazos, 30000).unref?.();
+  const claveValida = req => {
+    const clave = String(process.env.PP_PUENTE_CLAVE || ""), dada = Buffer.from(String(req.headers["x-clave"] || ""));
+    return Boolean(clave) && dada.length === Buffer.byteLength(clave) && crypto.timingSafeEqual(dada, Buffer.from(clave));
+  };
+
   // ¿La ruta del servidor de archivos está dentro de CLIENTES/<su carpeta>?
   function rutaPropia(valor, carpeta) {
     let partes;
@@ -117,6 +180,16 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       }).catch(() => json(res, 400, { error: "No se pudo iniciar sesión." }));
       return true;
     }
+    // Avisos que manda la app del despacho (blog publicado, declaración presentada…), con la clave del puente.
+    if (requestPath === "/api/puente/avisos-clientes" && req.method === "POST") {
+      if (!claveValida(req)) { req.resume(); json(res, 403, { error: "No autorizado." }); return true; }
+      leer(req, 16 * 1024).then(input => {
+        const tipo = String(input.tipo || ""), title = String(input.titulo || "").slice(0, 90), body = String(input.texto || "").slice(0, 160);
+        if (!AVISOS[tipo] || !title) return json(res, 400, { error: "Aviso no válido." });
+        json(res, 200, { enviados: avisar(String(input.carpeta || ""), tipo, { title, body, url: String(input.url || "/").startsWith("/") ? String(input.url || "/") : "/" }) });
+      }).catch(() => json(res, 400, { error: "Petición no válida." }));
+      return true;
+    }
     const actual = sesion(req);
     if (!actual) return false;
     const { t, s, user } = actual, carpeta = user.client;
@@ -133,6 +206,49 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       return true;
     }
     if (requestPath === "/api/version" && req.method === "GET") return false;
+    if (requestPath === "/api/pp-cliente/perfil" && req.method === "GET") {
+      const p = perfiles()[user.id] || {};
+      json(res, 200, { avisos: avisosDe(user.id), tipos: AVISOS, foto: Boolean(p.foto), fotoAt: p.foto || 0, despacho: user.ficha?.office || "ProPymes Asesores" });
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/avisos" && req.method === "PUT") {
+      leer(req).then(input => {
+        const d = perfiles(), p = d[user.id] = d[user.id] || {}, avisos = avisosDe(user.id);
+        for (const k of Object.keys(AVISOS)) if (typeof input[k] === "boolean") avisos[k] = input[k];
+        p.avisos = avisos; guardarPerfiles(d); json(res, 200, { avisos });
+      }).catch(() => json(res, 400, { error: "No se pudieron guardar los avisos." }));
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/foto" && req.method === "GET") {
+      fs.readFile(fotoFile(user.id), (err, buf) => {
+        if (err) return json(res, 404, { error: "Sin foto." });
+        res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60" }); res.end(buf);
+      });
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/foto" && ["PUT", "DELETE"].includes(req.method)) {
+      const borrar = req.method === "DELETE";
+      (borrar ? (req.resume(), Promise.resolve({})) : leer(req, 1.5 * 1024 * 1024)).then(async input => {
+        const buf = borrar ? null : Buffer.from(String(input.data || ""), "base64");
+        if (!borrar && !(buf.length > 100 && buf[0] === 0xff && buf[1] === 0xd8)) return json(res, 415, { error: "La foto debe ser una imagen JPG." });
+        if (!borrar && buf.length > 1024 * 1024) return json(res, 413, { error: "La foto es demasiado grande." });
+        fs.mkdirSync(fotosDir, { recursive: true });
+        if (borrar) fs.rmSync(fotoFile(user.id), { force: true }); else fs.writeFileSync(fotoFile(user.id), buf);
+        const d = perfiles(), p = d[user.id] = d[user.id] || {}; p.foto = borrar ? 0 : Date.now(); guardarPerfiles(d);
+        // Copia en su carpeta para que la vea el despacho (si falla, la foto queda igualmente en su perfil).
+        if (davRequest) {
+          const ruta = `CLIENTES/${carpeta}/.foto-perfil.jpg`;
+          const op = borrar ? davRequest(ruta, { method: "DELETE" }) : davRequest(ruta, { method: "PUT", headers: { "Content-Type": "image/jpeg", "Content-Length": String(buf.length) }, body: buf });
+          await op.catch(e => console.warn(`[cuentas-cliente] foto en la carpeta: ${e.status || e.message}`));
+        }
+        json(res, 200, { foto: !borrar, fotoAt: p.foto });
+      }).catch(() => json(res, 400, { error: "No se pudo guardar la foto." }));
+      return true;
+    }
+    // Notificaciones en el móvil (registro del dispositivo de la app nativa).
+    if (requestPath === "/api/push/nativo" || requestPath === "/api/push/nativo/baja" || requestPath === "/api/push/config") {
+      req.ppCliente = user; return false;
+    }
     const url = new URL(req.url, "http://localhost");
     if (["/api/webdav/list", "/api/webdav/stat", "/api/webdav/file"].includes(requestPath) && req.method === "GET") {
       if (!rutaPropia(url.searchParams.get("path"), carpeta)) { json(res, 403, { error: "Solo puedes ver los documentos de tu empresa." }); return true; }
