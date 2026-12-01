@@ -225,6 +225,7 @@ DEMO = BRAND / "demo"
 shutil.copy2(DEMO / "pp-demo-server.js", PP / "pp-demo-server.js")
 shutil.copy2(DEMO / "pp-demo.js", pub / "pp-demo.js")
 shutil.copy2(BRAND / "pp-cliente.js", pub / "pp-cliente.js")
+shutil.copy2(BRAND / "pp-marca.png", pub / "pp-marca.png")   # doble P sin fondo (marca de agua del perfil)
 shutil.copy2(BRAND / "pp-gestion.js", pub / "pp-gestion.js")
 # Logo de Molinero para los clientes de Asesoría Molinero (se toma de APP.AM tal cual)
 (pub / "molinero").mkdir(exist_ok=True)
@@ -248,7 +249,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp31"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp32"></script><script src="/propymes/servicios/pp-servicios.js?v=3" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 

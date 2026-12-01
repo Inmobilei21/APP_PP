@@ -448,7 +448,8 @@
   @media(min-width:700px){.ppf-shell{align-items:center}.ppf-card{border-radius:28px;max-height:88vh}}
   @keyframes ppfF{from{opacity:0}}@keyframes ppfS{from{transform:translateY(40px);opacity:0}}
   .ppf-hero{display:block!important;position:relative;padding:26px 22px 30px;color:#fff;text-align:center;background:radial-gradient(120% 90% at 100% 0%,#1d4e80 0%,transparent 60%),linear-gradient(150deg,#07213d 0%,#0d2e52 60%,#123b66 100%);border-radius:28px 28px 26px 26px;overflow:hidden}
-  .ppf-hero::after{content:"";position:absolute;right:-40px;bottom:-60px;width:220px;height:220px;border-radius:50%;border:34px solid rgba(214,184,140,.10);pointer-events:none}
+  .ppf-hero::after{content:"";position:absolute;right:-34px;bottom:-30px;width:230px;height:230px;background:url("/pp-marca.png") center/contain no-repeat;opacity:.09;transform:rotate(-8deg);pointer-events:none}
+  .ppf-hero>*{position:relative;z-index:1}.ppf-hero>.ppf-x{position:absolute}
   .ppf-asa{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.35);margin:-12px auto 14px}
   .ppf-x{position:absolute;top:16px;right:16px;z-index:2;width:38px;height:38px;min-width:38px;min-height:38px;aspect-ratio:1/1;flex:none;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .ppf-x svg{width:18px;height:18px;display:block}
