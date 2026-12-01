@@ -1,5 +1,6 @@
 // PP · Cuentas de cliente: acceso real de un cliente (empresa) a SU área, separado de las cuentas del despacho.
-// Las cuentas están en la variable PP_CUENTAS_CLIENTE (Railway), sin contraseñas en claro:
+// Las crea el despacho desde Gestión › Usuarios clientes (APP.AM → /api/puente/cuentas-cliente) y se guardan en
+// DATA_DIR/pp-cuentas.json. También se pueden poner a mano en la variable PP_CUENTAS_CLIENTE, sin contraseñas en claro:
 //   [{ "usuario": "Inmobilei21", "cliente": "Inmobilei 21, S.L", "despacho": "Asesoría Molinero", "salt": "<hex>", "hash": "<scrypt hex>" }]
 // (hash = scrypt(contraseña, salt, 64) en hexadecimal; "cliente" es la ficha de la app o, si el cliente no está
 // dado de alta en la app de PP (clientes de Asesoría Molinero), el nombre exacto de su carpeta en CLIENTES/).
@@ -44,12 +45,35 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
   };
   const norma = v => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
+  // Cuentas: las de la variable PP_CUENTAS_CLIENTE y las que crea el despacho al invitar (pp-cuentas.json).
+  // Campos: usuario (el correo de acceso), cliente (carpeta), despacho, salt, hash, provisional (debe cambiarla),
+  // bloqueado, creado, ultimoAcceso.
+  const cuentasFile = path.join(dataDirectory, "pp-cuentas.json");
+  const valida = c => c && c.usuario && c.cliente && /^[0-9a-f]{32}$/.test(c.salt || "") && /^[0-9a-f]{128}$/.test(c.hash || "");
+  const cuentasArchivo = () => { try { const l = JSON.parse(fs.readFileSync(cuentasFile, "utf8")); return Array.isArray(l) ? l.filter(valida) : []; } catch { return []; } };
+  const guardarCuentas = l => { fs.mkdirSync(dataDirectory, { recursive: true }); const tmp = `${cuentasFile}.tmp`; fs.writeFileSync(tmp, JSON.stringify(l, null, 1), { mode: 0o600 }); fs.renameSync(tmp, cuentasFile); };
   function cuentas() {
-    try {
-      const lista = JSON.parse(process.env.PP_CUENTAS_CLIENTE || "[]");
-      return (Array.isArray(lista) ? lista : []).filter(c => c && c.usuario && c.cliente && /^[0-9a-f]{32}$/.test(c.salt || "") && /^[0-9a-f]{128}$/.test(c.hash || ""));
-    } catch { console.warn("[cuentas-cliente] PP_CUENTAS_CLIENTE no es un JSON válido"); return []; }
+    let env = [];
+    try { const l = JSON.parse(process.env.PP_CUENTAS_CLIENTE || "[]"); env = (Array.isArray(l) ? l : []).filter(valida); }
+    catch { console.warn("[cuentas-cliente] PP_CUENTAS_CLIENTE no es un JSON válido"); }
+    const archivo = cuentasArchivo(), usados = new Set(archivo.map(c => norma(c.usuario)));
+    return [...archivo, ...env.filter(c => !usados.has(norma(c.usuario)))];
   }
+  // Cambia (o crea en el archivo, si venía de la variable) la cuenta de ese usuario.
+  function actualizarCuenta(usuario, cambios) {
+    const l = cuentasArchivo(), i = l.findIndex(c => norma(c.usuario) === norma(usuario));
+    if (i >= 0) Object.assign(l[i], cambios);
+    else { const base = cuentas().find(c => norma(c.usuario) === norma(usuario)); if (!base) return; l.push({ ...base, ...cambios }); }
+    guardarCuentas(l);
+  }
+  const hashDe = (clave, salt = crypto.randomBytes(16).toString("hex")) => ({ salt, hash: crypto.scryptSync(String(clave), salt, 64).toString("hex") });
+  // Contraseña provisional legible (sin 0/O, 1/l/I): 4 letras, 4 números y 2 letras.
+  function provisional() {
+    const L = "abcdefghjkmnpqrstuvwxyz", N = "23456789", r = (set, n) => Array.from(crypto.randomBytes(n), b => set[b % set.length]).join("");
+    return `${r(L, 4)}-${r(N, 4)}-${r(L, 2)}`;
+  }
+  const cerrarSesionesDe = usuario => { let c = false; for (const [k, v] of sessions) if (norma(v.usuario) === norma(usuario)) { sessions.delete(k); c = true; } if (c) guardar(); };
+
   // Carpeta del cliente en la base de datos de la app: exacto, luego sin mayúsculas/acentos/signos, luego por inicio (si es único).
   function clienteDe(nombre) {
     const todos = (loadMetadata().clients || []).filter(c => c && c.active !== false);
@@ -71,14 +95,14 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       return null;
     }
     const carpeta = c.id || c.name;
-    return { id: `cliente:${norma(cuenta.usuario).replace(/ /g, "")}`, name: c.name || carpeta, role: "cliente", client: carpeta, ficha: c, passwordSet: true };
+    return { id: `cliente:${norma(cuenta.usuario).replace(/ /g, "")}`, name: c.name || carpeta, role: "cliente", client: carpeta, ficha: c, usuario: cuenta.usuario, cambiarClave: Boolean(cuenta.provisional), passwordSet: true };
   }
   function sesion(req) {
     const t = token(req), s = t && sessions.get(t);
     if (!s) return null;
     if (s.expires < Date.now()) { sessions.delete(t); guardar(); return null; }
     const cuenta = cuentas().find(c => norma(c.usuario) === norma(s.usuario));
-    const user = cuenta && usuarioDe(cuenta);
+    const user = cuenta && !cuenta.bloqueado && usuarioDe(cuenta);
     if (!user) { sessions.delete(t); guardar(); return null; }
     return { t, s, user };
   }
@@ -170,10 +194,12 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
         const calc = crypto.scryptSync(String(password || ""), salt, 64);
         const ok = cuenta && crypto.timingSafeEqual(calc, Buffer.from(cuenta.hash, "hex"));
         if (!ok) return json(res, 401, { error: "Usuario o contraseña incorrectos." });
+        if (cuenta.bloqueado) return json(res, 403, { error: "Tu acceso está desactivado. Ponte en contacto con el despacho." });
         const user = usuarioDe(cuenta);
         if (!user) return json(res, 503, { error: "Tu cuenta aún no está enlazada con tu carpeta. Avisa al despacho." });
         const t = crypto.randomBytes(32).toString("hex");
         sessions.set(t, { usuario: cuenta.usuario, expires: Date.now() + TTL }); guardar();
+        try { actualizarCuenta(cuenta.usuario, { ultimoAcceso: new Date().toISOString() }); } catch {}
         // Se cierra a la vez cualquier sesión del despacho de este navegador.
         res.setHeader("Set-Cookie", [cookie(t, TTL / 1000), "app_am_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"]);
         json(res, 200, { user });
@@ -187,6 +213,37 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
         const tipo = String(input.tipo || ""), title = String(input.titulo || "").slice(0, 90), body = String(input.texto || "").slice(0, 160);
         if (!AVISOS[tipo] || !title) return json(res, 400, { error: "Aviso no válido." });
         json(res, 200, { enviados: avisar(String(input.carpeta || ""), tipo, { title, body, url: String(input.url || "/").startsWith("/") ? String(input.url || "/") : "/" }) });
+      }).catch(() => json(res, 400, { error: "Petición no válida." }));
+      return true;
+    }
+    // Gestión de cuentas desde la app del despacho (Gestión › Usuarios clientes), con la clave del puente.
+    //   invitar {carpeta, correo, despacho} → crea o rehace la cuenta con contraseña provisional (la devuelve para el correo)
+    //   bloquear {carpeta, bloqueado} · estado → lista de cuentas (sin contraseñas)
+    if (requestPath === "/api/puente/cuentas-cliente" && req.method === "POST") {
+      if (!claveValida(req)) { req.resume(); json(res, 403, { error: "No autorizado." }); return true; }
+      leer(req, 8 * 1024).then(input => {
+        const accion = String(input.accion || ""), carpeta = String(input.carpeta || "").trim().slice(0, 200);
+        if (accion === "estado") {
+          return json(res, 200, cuentas().map(c => ({ carpeta: c.cliente, usuario: c.usuario, bloqueado: Boolean(c.bloqueado), provisional: Boolean(c.provisional), creado: c.creado || "", ultimoAcceso: c.ultimoAcceso || "" })));
+        }
+        if (!carpeta || /[\\/]|^\.+$/.test(carpeta)) return json(res, 400, { error: "Cliente no válido." });
+        if (accion === "invitar") {
+          const correo = String(input.correo || "").trim().toLowerCase().slice(0, 160);
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return json(res, 400, { error: "El correo de acceso no es válido." });
+          if (cuentas().some(c => norma(c.usuario) === norma(correo) && norma(c.cliente) !== norma(carpeta))) return json(res, 409, { error: "Ese correo ya es el acceso de otro cliente." });
+          const clave = provisional(), l = cuentasArchivo().filter(c => norma(c.cliente) !== norma(carpeta));
+          l.push({ usuario: correo, cliente: carpeta, despacho: String(input.despacho || "ProPymes Asesores").slice(0, 60), ...hashDe(clave), provisional: true, bloqueado: false, creado: new Date().toISOString(), ultimoAcceso: "" });
+          guardarCuentas(l);
+          for (const c of cuentas()) if (norma(c.cliente) === norma(carpeta)) cerrarSesionesDe(c.usuario);
+          return json(res, 200, { usuario: correo, password: clave });
+        }
+        if (accion === "bloquear") {
+          const l = cuentasArchivo(); let n = 0;
+          for (const c of l) if (norma(c.cliente) === norma(carpeta)) { c.bloqueado = Boolean(input.bloqueado); n++; if (c.bloqueado) cerrarSesionesDe(c.usuario); }
+          if (!n) return json(res, 404, { error: "Este cliente aún no tiene cuenta. Invítalo primero." });
+          guardarCuentas(l); return json(res, 200, { bloqueado: Boolean(input.bloqueado) });
+        }
+        json(res, 400, { error: "Acción no válida." });
       }).catch(() => json(res, 400, { error: "Petición no válida." }));
       return true;
     }
@@ -209,6 +266,21 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     if (requestPath === "/api/pp-cliente/perfil" && req.method === "GET") {
       const p = perfiles()[user.id] || {};
       json(res, 200, { avisos: avisosDe(user.id), tipos: AVISOS, foto: Boolean(p.foto), fotoAt: p.foto || 0, despacho: user.ficha?.office || "ProPymes Asesores" });
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/clave" && req.method === "PUT") {
+      leer(req).then(({ actual: vieja, nueva }) => {
+        const cuenta = cuentas().find(c => norma(c.usuario) === norma(s.usuario));
+        if (!cuenta || !crypto.timingSafeEqual(crypto.scryptSync(String(vieja || ""), cuenta.salt, 64), Buffer.from(cuenta.hash, "hex"))) return json(res, 400, { error: "La contraseña actual no es correcta." });
+        nueva = String(nueva || "");
+        if (nueva.length < 8 || nueva.length > 128) return json(res, 400, { error: "La contraseña nueva debe tener al menos 8 caracteres." });
+        if (nueva === String(vieja)) return json(res, 400, { error: "La contraseña nueva debe ser distinta de la actual." });
+        actualizarCuenta(cuenta.usuario, { ...hashDe(nueva), provisional: false });
+        // Se cierran las demás sesiones de esta cuenta (otros dispositivos); esta sigue abierta.
+        for (const [k, v] of sessions) if (k !== t && norma(v.usuario) === norma(cuenta.usuario)) sessions.delete(k);
+        guardar();
+        json(res, 200, { ok: true });
+      }).catch(() => json(res, 400, { error: "No se pudo cambiar la contraseña." }));
       return true;
     }
     if (requestPath === "/api/pp-cliente/avisos" && req.method === "PUT") {

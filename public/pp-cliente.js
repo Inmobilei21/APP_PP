@@ -549,6 +549,11 @@
       <h3 class="ppf-sec">Avisos en el móvil</h3>
       ${movil && !movil.on ? `<div class="ppf-movil"><p><strong>Notificaciones desactivadas</strong>${movil.perm === "denied" ? "Están bloqueadas: actívalas en Ajustes › Notificaciones › ProPymes." : "Actívalas para recibir los avisos que elijas."}</p>${movil.perm === "denied" ? "" : '<button type="button" class="ppf-activar">Activar</button>'}</div>` : ""}
       <div class="ppf-box">${Object.entries(perfil.tipos).map(([k, label]) => `<label class="ppf-row"><span class="ppf-ic">${svg(ICON[k])}</span><span class="ppf-tx"><strong>${esc(label)}</strong><small>${esc(DESC[k])}</small></span><input class="ppf-sw" type="checkbox" data-aviso="${k}"${perfil.avisos[k] !== false ? " checked" : ""}${avisosOn ? "" : " disabled"}></label>`).join("")}</div>
+      <h3 class="ppf-sec">Cuenta</h3>
+      <div class="ppf-box">
+        ${signedInUser.usuario ? `<div class="ppf-row" style="cursor:default"><span class="ppf-ic">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/>')}</span><span class="ppf-tx"><strong>Usuario</strong><small>${esc(signedInUser.usuario)}</small></span></div>` : ""}
+        <button type="button" class="ppf-row ppf-cambiar" style="width:100%;border:0;background:none;text-align:left;font:inherit"><span class="ppf-ic">${svg('<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>')}</span><span class="ppf-tx"><strong>Cambiar contraseña</strong><small>Te pediremos la actual</small></span><b style="color:#9aa1ad;font-size:20px">›</b></button>
+      </div>
       <button class="ppf-salir logout-button" type="button">Cerrar sesión</button>
       <p class="ppf-pie">${esc(perfil.despacho)} · Área de cliente</p>`;
     const msg = card.querySelector(".ppf-msg"), input = card.querySelector('input[type="file"]');
@@ -579,10 +584,46 @@
       catch (e) { sw.checked = !sw.checked; msg.style.color = ""; msg.textContent = e.message; }
       sw.disabled = false;
     }));
+    card.querySelector(".ppf-cambiar").onclick = () => pantallaClave(false);
     card.querySelector(".ppf-salir").onclick = async () => {
       try { await apiJson("/api/auth/logout", { method: "POST" }); } catch {}
       location.reload();
     };
+  }
+  // Cambio de contraseña. Obligatorio (sin poder cerrar) cuando se entra con la contraseña provisional del correo.
+  function pantallaClave(obligatoria) {
+    if (document.querySelector(".ppf-clave")) return;
+    const w = document.createElement("div"); w.className = "ppf-banner ppf-clave"; w.style.alignItems = "center";
+    if (obligatoria) w.style.background = "linear-gradient(150deg,#07213d,#123b66)";
+    const campo = (id, label, ac) => `<label style="display:grid;gap:6px;margin:0 0 12px;font-size:13px;font-weight:700;color:#0b1d33">${label}<input id="${id}" type="password" autocomplete="${ac}" style="font:16px/1.2 inherit;font-family:inherit;padding:13px 14px;border-radius:12px;border:1px solid #d9dde4;background:#fbfaf8;color:#0b1d33"></label>`;
+    w.innerHTML = `<div><span class="ppf-ic" style="background:#f4ede2;color:#8a6a3e">${svg('<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>')}</span>
+      <h4>${obligatoria ? "Crea tu contraseña" : "Cambiar contraseña"}</h4>
+      <p>${obligatoria ? "Has entrado con la contraseña provisional que te enviamos por correo. Para proteger tus documentos, elige ahora una contraseña tuya." : "Elige una contraseña nueva de al menos 8 caracteres."}</p>
+      <form>${campo("ppfA", obligatoria ? "Contraseña provisional (la del correo)" : "Contraseña actual", "current-password")}${campo("ppfN", "Contraseña nueva (mínimo 8 caracteres)", "new-password")}${campo("ppfR", "Repite la contraseña nueva", "new-password")}
+      <p class="ppf-msg" style="margin:0 0 10px" role="alert"></p>
+      <div class="ppf-bts"><button class="ppf-no" type="submit">${obligatoria ? "Guardar y entrar" : "Guardar"}</button><button class="ppf-si" type="button" style="color:#4b5565">${obligatoria ? "Cerrar sesión" : "Cancelar"}</button></div></form></div>`;
+    document.body.appendChild(w);
+    const msg = w.querySelector(".ppf-msg"), form = w.querySelector("form");
+    w.querySelector(".ppf-si").onclick = async () => {
+      if (!obligatoria) return w.remove();
+      try { await apiJson("/api/auth/logout", { method: "POST" }); } catch {}
+      location.reload();
+    };
+    form.onsubmit = async e => {
+      e.preventDefault(); msg.textContent = "";
+      const a = form.ppfA.value, n = form.ppfN.value, r = form.ppfR.value;
+      if (n.length < 8) return void (msg.textContent = "La contraseña nueva debe tener al menos 8 caracteres.");
+      if (n !== r) return void (msg.textContent = "Las dos contraseñas nuevas no coinciden.");
+      const bt = form.querySelector(".ppf-no"); bt.disabled = true;
+      try {
+        await apiJson("/api/pp-cliente/clave", { method: "PUT", body: JSON.stringify({ actual: a, nueva: n }) });
+        signedInUser.cambiarClave = false; w.remove();
+        const t = document.createElement("div"); t.className = "ppf-banner"; t.style.alignItems = "center";
+        t.innerHTML = `<div style="text-align:center"><h4>Contraseña guardada</h4><p>A partir de ahora entra con tu correo y esta contraseña.</p><div class="ppf-bts"><button class="ppf-no" type="button">Entendido</button></div></div>`;
+        t.querySelector("button").onclick = () => t.remove(); document.body.appendChild(t);
+      } catch (error) { bt.disabled = false; msg.textContent = error.message || "No se pudo cambiar la contraseña."; }
+    };
+    setTimeout(() => form.ppfA.focus(), 50);
   }
   // La foto también en el botón de la cabecera del área de cliente (donde salen las iniciales).
   async function ponerChip() {
@@ -613,6 +654,7 @@
   setInterval(() => {
     envolver();
     if (!esCliente() || !document.body.classList.contains("client-preview-mode")) return;
+    if (signedInUser.cambiarClave) pantallaClave(true);
     // El área de cliente se vuelve a dibujar a veces: si el botón ha perdido la foto, se pone otra vez.
     const chip = document.querySelector(".client-preview-user > span:first-child");
     if (!chipHecho || (chip && !chip.classList.contains("pp-chip-avatar"))) { chipHecho = true; ponerChip(); }
