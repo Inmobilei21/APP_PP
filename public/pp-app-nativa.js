@@ -18,6 +18,19 @@
     if (SB && nuevo !== estilo) { estilo = nuevo; SB.setStyle({ style: nuevo }).catch(() => {}); }
   };
   barra(); setInterval(barra, 800);
+  // La app de iPhone / Android es solo para clientes: siempre en la vista de cliente y sin el botón
+  // «Visión como despacho» (el despacho trabaja desde la web o desde la app de Asesoría Molinero).
+  const css = document.createElement("style");
+  css.textContent = "html.app-nativa .view-mode-button,html.app-nativa .account-users,html.app-nativa .account-hero>p:last-child{display:none!important}";
+  document.head.appendChild(css);
+  const soloCliente = () => {
+    try {
+      if (typeof signedInUser === "undefined" || !signedInUser) return;
+      if (document.body.classList.contains("client-preview-mode")) return;
+      if (typeof window.renderClientPreview === "function") window.renderClientPreview();
+    } catch {}
+  };
+  setInterval(soloCliente, 600);
   const Push = Cap.Plugins?.PushNotifications;
   const platform = Cap.getPlatform();
   const KEY = "ppTokenNativo";

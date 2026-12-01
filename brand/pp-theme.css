@@ -276,3 +276,11 @@ html body.pp-molinero:not(#pp):not(#pp) .client-fiscal-header *::before,html bod
 /* Notificaciones en «Mi cuenta»: colores ProPymes */
 #accountPanel .nt-switch:checked{background:#07213d!important}
 #accountPanel .nt-test,#accountPanel .nt-msg{color:#07213d!important}
+/* Mi cuenta (móvil): la cabecera es un bloque; el nombre en una línea normal, no en columnas estrechas */
+@media(max-width:760px){
+  html body:not(#pp):not(#pp) .account-card .account-hero{display:block!important;min-height:0!important;padding:26px 76px 26px 22px!important}
+  html body:not(#pp):not(#pp) .account-card .account-hero>*{width:auto!important;max-width:100%!important}
+  html body:not(#pp):not(#pp) .account-card .account-hero h2{font-size:27px!important;line-height:1.12!important;margin:0!important;overflow-wrap:normal!important;word-break:normal!important;writing-mode:horizontal-tb!important}
+  html body:not(#pp):not(#pp) .account-card .account-hero .eyebrow{margin:0 0 8px!important}
+  html body:not(#pp):not(#pp) .account-card .account-hero>p:last-child{margin:8px 0 0!important}
+}
