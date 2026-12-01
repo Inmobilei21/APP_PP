@@ -28,14 +28,27 @@ module.exports = function createEnvios({ davRequest, portalDocs, push, adminIds,
     const madrid = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Madrid" }));
     return `${madrid.getFullYear()}-${dos(madrid.getMonth() + 1)}-${dos(madrid.getDate())} ${dos(madrid.getHours())}${dos(madrid.getMinutes())}`;
   };
+  // El nombre que llega de la app puede no coincidir letra a letra con el de la carpeta
+  // («Inmobilei» → «INMOBILEI 21 S.L.»): exacto, luego sin mayúsculas/acentos/signos, luego por inicio (si es único).
+  const norma = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  function buscarCliente(nombre) {
+    const activos = (loadMetadata().clients || []).filter(c => c && c.active !== false);
+    const exacto = activos.find(c => identidad(c) === nombre || c.name === nombre);
+    if (exacto || !nombre) return exacto || null;
+    const n = norma(nombre);
+    const igual = activos.filter(c => norma(c.id) === n || norma(c.name) === n);
+    if (igual.length === 1) return igual[0];
+    const empieza = activos.filter(c => [c.id, c.name].some(v => { const x = norma(v); return x && (x.startsWith(n + " ") || n.startsWith(x + " ")); }));
+    return empieza.length === 1 ? empieza[0] : null;
+  }
   async function carpeta(ruta) {
     try { await davRequest(ruta, { method: "MKCOL" }); }
     catch (error) { if (error.status !== 405) throw error; }   // 405: ya existe
   }
 
   async function guardar(user, { client, folder, note, name, data }) {
-    const cliente = loadMetadata().clients.find(c => c && c.active !== false && identidad(c) === cleanText(client, 200));
-    if (!cliente) { const e = new Error("No se encuentra la carpeta de este cliente."); e.status = 404; throw e; }
+    const cliente = buscarCliente(cleanText(client, 200));
+    if (!cliente) { console.warn(`[envios] Sin carpeta para «${cleanText(client, 80)}»`); const e = new Error("No se encuentra la carpeta de este cliente."); e.status = 404; throw e; }
     const buffer = Buffer.from(String(data || ""), "base64");
     if (!buffer.length) { const e = new Error("El archivo está vacío."); e.status = 400; throw e; }
     if (buffer.length > MAX) { const e = new Error("El archivo supera los 20 MB."); e.status = 413; throw e; }
