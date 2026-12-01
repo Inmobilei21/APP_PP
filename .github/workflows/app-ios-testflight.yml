@@ -81,16 +81,15 @@ jobs:
                 if (r.ok) { const n = JSON.parse(t).data.length; console.log("Clave aceptada por Apple. Apps con el bundle es.propymesasesores.app: " + n); if (!n) console.log("::warning::La clave funciona pero no se ve la app es.propymesasesores.app"); }
                 else { console.log("::error title=Apple rechaza la clave (" + r.status + ")::" + t.replace(/\s+/g, " ").slice(0, 900) + " · Key ID de " + process.env.ASC_KEY_ID.length + " caracteres, Issuer ID de " + process.env.ASC_ISSUER_ID.length + " caracteres." + (r.status === 401 ? " Revisar: ASC_KEY_ID debe ser el ID de la clave de la API de App Store Connect (no el de la clave de notificaciones APNs), ASC_ISSUER_ID el ID del emisor y ASC_KEY el .p8 de esa misma clave (de equipo, no individual)." : "")); process.exit(1); } });
           '
-      - name: Archivar (firmado)
+      - name: Archivar (se firma al exportar, con el certificado de distribución)
         working-directory: mobile/ios/App
         run: |
           set -o pipefail
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
             DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             archive > "$RUNNER_TEMP/archivar.log" 2>&1 || { tail -80 "$RUNNER_TEMP/archivar.log"; exit 65; }
           tail -20 "$RUNNER_TEMP/archivar.log"
       - name: Exportar y subir a App Store Connect
