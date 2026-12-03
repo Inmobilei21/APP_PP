@@ -4,24 +4,32 @@
   "webDir": "www",
   "server": {
     "url": "https://app.propymesasesores.es",
-    "allowNavigation": ["app.propymesasesores.es"],
+    "allowNavigation": [
+      "app.propymesasesores.es"
+    ],
     "errorPath": "sin-conexion.html"
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1500,
+      "launchShowDuration": 0,
       "launchAutoHide": true,
-      "backgroundColor": "#f4ede5",
+      "backgroundColor": "#0a243f",
       "showSpinner": false
     },
     "PushNotifications": {
-      "presentationOptions": ["badge", "sound", "alert"]
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "backgroundColor": "#0a243f"
   },
   "ios": {
-    "scheme": "ProPymes Asesores"
+    "scheme": "ProPymes Asesores",
+    "backgroundColor": "#0a243f"
   }
 }

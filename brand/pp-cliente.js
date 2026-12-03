@@ -633,18 +633,30 @@
     card.addEventListener("touchcancel", () => { y0 = null; soltar(true); });
   }
   window.ppArrastrarParaCerrar = arrastrarParaCerrar;
+  // Los datos del perfil y el estado de las notificaciones se piden al entrar y se guardan: el perfil se abre ya
+  // completo (sin la ventana vacía de «Cargando…») y luego se refresca por detrás.
+  let movilCache = null, precargado = null;
+  function precargar() {
+    if (precargado) return precargado;
+    precargado = Promise.all([
+      apiJson("/api/pp-cliente/perfil").then(p => { perfil = p; }).catch(() => {}),
+      (window.ppNativo ? window.ppNativo.estado().then(m => { movilCache = m; }) : Promise.resolve()).catch(() => {})
+    ]).finally(() => setTimeout(() => { precargado = null; }, 30000));
+    return precargado;
+  }
   async function abrirPerfil() {
     document.querySelector(".ppf-shell")?.remove();
     const shell = document.createElement("div"); shell.className = "ppf-shell logout-scope";
-    shell.innerHTML = `<div class="ppf-fondo"></div><section class="ppf-card" role="dialog" aria-label="Mi perfil"><p class="ppf-pie" style="padding:40px 0">Cargando…</p></section>`;
+    shell.innerHTML = `<div class="ppf-fondo"></div><section class="ppf-card" role="dialog" aria-label="Mi perfil"></section>`;
+    shell.querySelector(".ppf-fondo").onclick = () => shell.remove();
+    if (!perfil) { await precargar(); if (!perfil) { try { perfil = await apiJson("/api/pp-cliente/perfil"); } catch (e) { alert(e.message); return; } } }
+    pintar(shell, movilCache);
     document.body.appendChild(shell);
-    const cerrar = () => shell.remove();
-    shell.querySelector(".ppf-fondo").onclick = cerrar;
     arrastrarParaCerrar(shell);
-    try { perfil = await apiJson("/api/pp-cliente/perfil"); } catch (e) { shell.querySelector(".ppf-card").innerHTML = `<p class="ppf-pie" style="padding:40px 20px">${esc(e.message)}</p>`; return; }
-    let movil = null;
-    try { movil = window.ppNativo ? await window.ppNativo.estado() : null; } catch {}
-    pintar(shell, movil);
+    // Refresco por detrás: si algo ha cambiado (notificaciones activadas en Ajustes, foto desde otro móvil…)
+    const antes = JSON.stringify([perfil, movilCache]);
+    precargado = null; await precargar();
+    if (document.body.contains(shell) && JSON.stringify([perfil, movilCache]) !== antes && !shell.querySelector("input:focus,textarea:focus")) pintar(shell, movilCache);
   }
   function pintar(shell, movil) {
     const nombre = signedInUser.name || signedInUser.client, card = shell.querySelector(".ppf-card"), avisosOn = !movil || movil.on;
@@ -687,7 +699,7 @@
     });
     card.querySelector(".ppf-activar")?.addEventListener("click", async ev => {
       ev.target.disabled = true; msg.textContent = "";
-      try { await window.ppNativo.activar(); movil = await window.ppNativo.estado(); pintar(shell, movil); }
+      try { await window.ppNativo.activar(); movil = movilCache = await window.ppNativo.estado(); pintar(shell, movil); }
       catch (e) { ev.target.disabled = false; msg.style.color = ""; msg.textContent = e.message; }
     });
     card.querySelectorAll("[data-aviso]").forEach(sw => sw.addEventListener("change", async () => {
@@ -771,7 +783,7 @@
     if (signedInUser.cambiarClave) pantallaClave(true);
     // El área de cliente se vuelve a dibujar a veces: si el botón ha perdido la foto, se pone otra vez.
     const chip = document.querySelector(".client-preview-user > span:first-child");
-    if (!chipHecho || (chip && !chip.classList.contains("pp-chip-avatar"))) { chipHecho = true; ponerChip(); }
+    if (!chipHecho || (chip && !chip.classList.contains("pp-chip-avatar"))) { chipHecho = true; ponerChip(); precargar(); }
   }, 500);
   envolver();
 })();
