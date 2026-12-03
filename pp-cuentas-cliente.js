@@ -15,6 +15,8 @@ const path = require("path");
 
 // Perfil del cliente: foto (se guarda también en su carpeta como «.foto-perfil.jpg», que ve la app del despacho)
 // y avisos que quiere recibir en el móvil: blog, declaraciones presentadas, chat y plazos.
+// Avisos que no se pueden desactivar (documentos importantes para firmar).
+const SIEMPRE = { firmas: "Documentos para firmar" };
 const AVISOS = { blog: "Artículos del blog", declaraciones: "Declaraciones presentadas", chat: "Mensajes del despacho", plazos: "Plazos y vencimientos" };
 // Vencimientos trimestrales y Renta: aviso 5 días antes y el mismo día (9:00, hora de Madrid).
 const PLAZOS = [
@@ -124,8 +126,8 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
   // Usuarios (cuentas de cliente) de una carpeta, o de todas si no se indica.
   const usuariosDe = carpeta => cuentas().map(usuarioDe).filter(u => u && (!carpeta || norma(u.client) === norma(carpeta)));
   function avisar(carpeta, tipo, { title, body, url = "/" } = {}) {
-    if (!push || !AVISOS[tipo]) return 0;
-    const ids = usuariosDe(carpeta).filter(u => avisosDe(u.id)[tipo] !== false).map(u => u.id);
+    if (!push || !(AVISOS[tipo] || SIEMPRE[tipo])) return 0;
+    const ids = usuariosDe(carpeta).filter(u => SIEMPRE[tipo] || avisosDe(u.id)[tipo] !== false).map(u => u.id);
     if (ids.length) push.notify(ids, "clientes", { title, body, url, tag: `cliente-${tipo}` });
     return ids.length;
   }
@@ -216,7 +218,7 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       if (!claveValida(req)) { req.resume(); json(res, 403, { error: "No autorizado." }); return true; }
       leer(req, 16 * 1024).then(input => {
         const tipo = String(input.tipo || ""), title = String(input.titulo || "").slice(0, 90), body = String(input.texto || "").slice(0, 160);
-        if (!AVISOS[tipo] || !title) return json(res, 400, { error: "Aviso no válido." });
+        if (!(AVISOS[tipo] || SIEMPRE[tipo]) || !title) return json(res, 400, { error: "Aviso no válido." });
         json(res, 200, { enviados: avisar(String(input.carpeta || ""), tipo, { title, body, url: String(input.url || "/").startsWith("/") ? String(input.url || "/") : "/" }) });
       }).catch(() => json(res, 400, { error: "Petición no válida." }));
       return true;
@@ -340,7 +342,8 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       || (requestPath === "/api/client-chat/unread" && req.method === "GET")
       || (["/api/client-chat/attachments", "/api/client-chat/read"].includes(requestPath) && req.method === "POST")
       || (requestPath.startsWith("/api/chat/attachments/") && req.method === "GET")
-      || (requestPath.startsWith("/api/doc-notas") && ["GET", "POST", "DELETE"].includes(req.method));
+      || (requestPath.startsWith("/api/doc-notas") && ["GET", "POST", "DELETE"].includes(req.method))
+      || (requestPath.startsWith("/api/firmas/") && ["GET", "POST"].includes(req.method));
     const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clavePuente = String(process.env.PP_PUENTE_CLAVE || "");
     if (esChat && puente && clavePuente) {
       (async () => {
