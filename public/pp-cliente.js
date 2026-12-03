@@ -795,3 +795,36 @@
   }
   setInterval(() => { if (esEquipo()) aviso(); else document.querySelector(".pp-solo-clientes")?.remove(); }, 700);
 })();
+
+// Debajo del blog: tarjeta para dejar una reseña en Google (ficha de ProPymes Asesores). No sale a los clientes de Molinero.
+(() => {
+  const RESENA = "https://g.page/r/CVTp-U93CLLBEBM/review";
+  const est = document.createElement("style");
+  est.textContent = `.pp-resena{display:flex;align-items:center;gap:14px;margin:14px 16px 6px;padding:16px 16px 16px 18px;border-radius:20px;text-decoration:none;color:#fff;
+  background:radial-gradient(120% 140% at 100% 0%,#1d4e80 0%,transparent 55%),linear-gradient(140deg,#07213d,#123b66);box-shadow:0 10px 24px -14px rgba(7,33,61,.6)}
+.pp-resena .pr-ic{flex:none;width:46px;height:46px;border-radius:14px;background:#fff;display:grid;place-items:center}
+.pp-resena .pr-ic svg{width:26px;height:26px}
+.pp-resena .pr-tx{flex:1;min-width:0}.pp-resena b{display:block;font-size:15.5px;line-height:1.25}.pp-resena small{display:block;margin-top:3px;font-size:13px;color:#c9d6e6;line-height:1.35}
+.pp-resena .pr-est{display:block;margin-top:6px;color:#e9c46a;font-size:16px;letter-spacing:2px}
+.pp-resena .pr-fl{flex:none;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:18px}
+.pp-resena:active{transform:scale(.985)}`;
+  document.head.appendChild(est);
+  const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.2z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3V14H4.5C3 17 2 20.4 2 24s1 7 2.5 10l7.3-5.7z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.1 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>';
+  function poner() {
+    const molinero = document.body.classList.contains("pp-molinero");
+    const ya = document.querySelector(".pp-resena");
+    if (molinero) { ya?.remove(); return; }
+    const ancla = document.querySelector(".pp-blog-carrusel") || document.querySelector(".client-help-card");
+    if (!ancla) return;
+    if (ya && ya.previousElementSibling === ancla) return;
+    const a = ya || document.createElement("a");
+    if (!ya) {
+      a.className = "pp-resena"; a.href = RESENA; a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = `<span class="pr-ic">${G}</span><span class="pr-tx"><b>¿Te ayudamos bien? Cuéntalo en Google</b><small>Tu opinión ayuda a otras empresas y autónomos a encontrarnos. Solo es un minuto.</small><span class="pr-est">★★★★★</span></span><span class="pr-fl">›</span>`;
+    }
+    ancla.after(a);
+  }
+  let cola = false;
+  new MutationObserver(() => { if (cola) return; cola = true; requestAnimationFrame(() => { cola = false; poner(); }); }).observe(document.body, { childList: true, subtree: true });
+  poner();
+})();
