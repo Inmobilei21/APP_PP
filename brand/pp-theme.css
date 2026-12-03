@@ -294,3 +294,18 @@ html body.pp-molinero:not(#pp):not(#pp) .client-fiscal-header *::before,html bod
 .app-update-notice [data-update]{flex:none;height:38px;padding:0 16px;border:0;border-radius:12px;background:#e9d6b6;color:#07213d;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 .app-update-notice [data-later]{flex:none;width:30px;height:30px;border:0;border-radius:10px;background:none;color:rgba(255,255,255,.6);font-size:22px;line-height:1;cursor:pointer}
 @media(max-width:760px){.app-update-notice{bottom:calc(env(safe-area-inset-bottom) + 96px);width:calc(100vw - 24px)}.aun-txt{flex:1}.aun-txt small{display:none}}
+
+/* App nativa: la pantalla de carga continúa la de arranque del iPhone (mismo fondo y mismo logo, ya quieto);
+   solo aparece debajo una barra de carga fina y dorada. */
+html.app-nativa #splash{background:#0a243f!important;transition:opacity .5s ease,visibility .5s!important;filter:none!important}
+html.app-nativa #splash::before{display:none!important}
+html.app-nativa .splash-logo img{opacity:1!important;transform:none!important;filter:none!important;animation:none!important}
+html.app-nativa .splash-logo::after{animation-delay:.6s!important}
+html.app-nativa .splash-barra{width:132px!important;height:3px!important;border-radius:3px!important;background:rgba(255,255,255,.1)!important;opacity:1!important;animation:none!important;position:absolute;left:50%;top:calc(100% + 26px);transform:translateX(-50%)}
+html.app-nativa .splash-contenido{gap:0!important}
+html.app-nativa .splash-barra span{background:linear-gradient(90deg,rgba(233,214,182,.35),#e9d6b6)!important;box-shadow:0 0 10px rgba(233,214,182,.55)!important;animation:splash-carga 2.4s cubic-bezier(.4,0,.3,1) .15s forwards!important}
+html.app-nativa #splash.saliendo .splash-contenido{animation:splash-desvanecer .5s ease forwards!important}
+
+/* Al recargar (p. ej. tras «Actualizar») con la vista de cliente: no se ve la pantalla del despacho ni un instante;
+   todo queda oculto (salvo la pantalla de carga y el acceso) hasta que la vista de cliente está montada. */
+html.pp-arranque-cliente body:not(.client-preview-mode)>*:not(#splash):not(.login2):not(.app-update-notice):not(script):not(style){visibility:hidden!important}

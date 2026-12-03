@@ -493,7 +493,7 @@
       if (cambia || !document.body.classList.contains("client-preview-mode")) window.renderClientPreview();
     } catch {}
   };
-  tick(); setInterval(tick, 500);
+  tick(); setInterval(tick, 500); document.addEventListener("auth-decidida", () => setTimeout(tick, 0));
 })();
 
 // Perfil de las cuentas de cliente: foto, avisos en el móvil (blog, declaraciones, chat y plazos) y cierre de sesión.
@@ -839,4 +839,62 @@
   let cola = false;
   new MutationObserver(() => { if (cola) return; cola = true; requestAnimationFrame(() => { cola = false; poner(); }); }).observe(document.body, { childList: true, subtree: true });
   poner();
+})();
+
+// Mensajes sin leer del despacho, como en WhatsApp: el número sale en «Mensajes» del inicio y en la barra inferior.
+(() => {
+  const esCliente = () => { try { return Boolean(signedInUser && signedInUser.role === "cliente"); } catch { return false; } };
+  const est = document.createElement("style");
+  est.textContent = `.pp-noleidos{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#25d366;color:#fff;font:700 12px/1 Inter,-apple-system,system-ui,sans-serif;box-shadow:0 0 0 2px #fff;pointer-events:none}
+.pp-noleidos[hidden]{display:none!important}
+.c2-fila .pp-noleidos{margin-left:auto;margin-right:6px;flex:none}
+.pp-noleidos.en-icono{position:absolute;top:-6px;right:-10px;min-width:18px;height:18px;padding:0 5px}
+html body .pp-noleidos{font-size:12px!important;line-height:1!important;color:#fff!important;font-weight:700!important;letter-spacing:0!important;text-indent:0!important;opacity:1!important}
+html body .pp-noleidos.en-icono{font-size:11px!important}
+.pp-noleidos[hidden]{display:none!important}`;
+  document.head.appendChild(est);
+  let total = 0, pidiendo = false;
+  const botones = () => [...document.querySelectorAll("button")].filter(b => b.offsetParent && /^\s*Mensajes/.test([...b.childNodes].map(n => n.nodeType === 3 ? n.textContent : [...(n.childNodes || [])].filter(x => !(x.classList && x.classList.contains("pp-noleidos"))).map(x => x.textContent).join("")).join("")) && !b.closest(".ppf-shell,.ppl-shell"));
+  function pintar() {
+    for (const b of botones()) {
+      const fila = b.classList.contains("c2-fila");
+      let badge = b.querySelector(".pp-noleidos");
+      if (!badge) {
+        badge = document.createElement("span"); badge.className = "pp-noleidos";
+        if (fila) { const flecha = b.lastElementChild; b.insertBefore(badge, flecha && flecha !== b.firstElementChild ? flecha : null); }
+        else { const ic = b.querySelector("span") || b; if (getComputedStyle(ic).position === "static") ic.style.position = "relative"; badge.classList.add("en-icono"); ic.appendChild(badge); }
+      }
+      badge.hidden = !total; badge.textContent = total > 99 ? "99+" : String(total); badge.style.setProperty("font-size", fila ? "12px" : "11px", "important"); badge.style.setProperty("line-height", "1", "important");
+      b.setAttribute("aria-label", total ? `Mensajes, ${total} sin leer` : "Mensajes");
+    }
+  }
+  async function contar() {
+    if (pidiendo || !esCliente() || document.hidden) return;
+    pidiendo = true;
+    try { const r = await fetch("/api/client-chat/unread", { credentials: "same-origin", cache: "no-store" }); if (r.ok) { total = Number((await r.json()).total) || 0; } } catch {}
+    pidiendo = false; pintar();
+  }
+  setInterval(contar, 15000); setInterval(pintar, 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) contar(); });
+  // Al salir del chat (o leer mensajes) se recuenta enseguida.
+  document.addEventListener("click", () => setTimeout(contar, 1500), true);
+  setTimeout(contar, 1500);
+})();
+
+// Recuerda si esta app se usa con la vista de cliente para que, al recargar, no asome la del despacho
+// (index.html oculta todo con «pp-arranque-cliente» hasta que la vista de cliente está montada).
+(() => {
+  const raiz = document.documentElement;
+  const listo = () => {
+    let u = null; try { u = signedInUser; } catch {}
+    const cliente = document.body.classList.contains("client-preview-mode");
+    if (cliente) { try { localStorage.setItem("ppVistaCliente", "1"); } catch {} raiz.classList.remove("pp-arranque-cliente"); return; }
+    // Sin sesión (pantalla de acceso) o sesión del despacho fuera de la app: se deja de ocultar y se olvida.
+    if (window.__authDecidida && (!u || (u.role !== "cliente" && !raiz.classList.contains("app-nativa")))) {
+      try { localStorage.removeItem("ppVistaCliente"); } catch {}
+      raiz.classList.remove("pp-arranque-cliente");
+    }
+  };
+  setInterval(listo, 150);
+  document.addEventListener("auth-decidida", () => setTimeout(listo, 0));
 })();

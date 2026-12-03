@@ -337,6 +337,7 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     }
     // Chat con el despacho: se lleva en la app de Asesoría Molinero (puente). Sin puente, en esta app.
     const esChat = (requestPath === "/api/client-chat/messages" && ["GET", "POST"].includes(req.method))
+      || (requestPath === "/api/client-chat/unread" && req.method === "GET")
       || (["/api/client-chat/attachments", "/api/client-chat/read"].includes(requestPath) && req.method === "POST")
       || (requestPath.startsWith("/api/chat/attachments/") && req.method === "GET");
     const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clavePuente = String(process.env.PP_PUENTE_CLAVE || "");

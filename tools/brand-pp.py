@@ -117,7 +117,7 @@ def rebrand(path):
         text = img_uri("mobile-logo").sub(r"\1/logo-pp.png?v=pp7\2", text)
         text = re.sub(r'(href="/(?:favicon|apple-touch-icon)\.png)\?v=\d+', r"\1?v=pp7", text)
         text = text.replace('href="/manifest.webmanifest?v=5"', 'href="/manifest.webmanifest?v=pp8"')
-        text = re.sub(r'(<link rel="stylesheet" href="/styles\.css)(\?v=[^"]*)?"', r'\1\2"><link rel="stylesheet" href="/pp-theme.css?v=pp26"', text, count=1)
+        text = re.sub(r'(<link rel="stylesheet" href="/styles\.css)(\?v=[^"]*)?"', r'\1\2"><link rel="stylesheet" href="/pp-theme.css?v=pp28"', text, count=1)
     if path.name == "app.js":
         viejo = 'if(!user)return fallo("Usuario o contraseña incorrectos.");'
         assert text.count(viejo) == 1, "app.js ha cambiado: revisar el acceso de las cuentas de cliente"
@@ -249,7 +249,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp37"></script><script src="/propymes/servicios/pp-servicios.js?v=4" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp38"></script><script src="/propymes/servicios/pp-servicios.js?v=4" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 
@@ -277,6 +277,10 @@ open(PP / "push.js", "w", encoding="utf8", newline="").write(push_js)
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r"</body>", '<script src="/pp-app-nativa.js?v=5"></script>\n</body>', html, count=1)
 assert n == 1
+# Vista de cliente al recargar: nada del despacho a la vista hasta que esté montada (ver pp-cliente.js)
+html = html.replace("</head>", '<script>try{if(localStorage.getItem("ppVistaCliente")==="1"){document.documentElement.classList.add("pp-arranque-cliente");setTimeout(function(){document.documentElement.classList.remove("pp-arranque-cliente")},9000)}}catch(e){}</script></head>', 1)
+# App nativa: clase «app-nativa» antes de pintar nada (la pantalla de carga continúa la de arranque)
+html = html.replace("</head>", '<script>try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.classList.add("app-nativa")}catch(e){}</script></head>', 1)
 (pub / "index.html").write_text(html, encoding="utf8")
 
 srv = open(PP / "server.js", encoding="utf8", newline="").read()
