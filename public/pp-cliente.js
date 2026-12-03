@@ -864,7 +864,7 @@ html body .pp-noleidos.en-icono{font-size:11px!important}
         if (fila) { const flecha = b.lastElementChild; b.insertBefore(badge, flecha && flecha !== b.firstElementChild ? flecha : null); }
         else { const ic = b.querySelector("span") || b; if (getComputedStyle(ic).position === "static") ic.style.position = "relative"; badge.classList.add("en-icono"); ic.appendChild(badge); }
       }
-      badge.hidden = !total; badge.textContent = total > 99 ? "99+" : String(total); badge.style.setProperty("font-size", fila ? "12px" : "11px", "important"); badge.style.setProperty("line-height", "1", "important");
+      badge.hidden = !total; badge.textContent = total > 99 ? "99+" : String(total); badge.style.setProperty("font-size", fila ? "12px" : "11px", "important"); badge.style.setProperty("line-height", "1", "important"); if (total) badge.style.removeProperty("display"); else badge.style.setProperty("display", "none", "important");
       b.setAttribute("aria-label", total ? `Mensajes, ${total} sin leer` : "Mensajes");
     }
   }

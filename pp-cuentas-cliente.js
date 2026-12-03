@@ -339,11 +339,12 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     const esChat = (requestPath === "/api/client-chat/messages" && ["GET", "POST"].includes(req.method))
       || (requestPath === "/api/client-chat/unread" && req.method === "GET")
       || (["/api/client-chat/attachments", "/api/client-chat/read"].includes(requestPath) && req.method === "POST")
-      || (requestPath.startsWith("/api/chat/attachments/") && req.method === "GET");
+      || (requestPath.startsWith("/api/chat/attachments/") && req.method === "GET")
+      || (requestPath.startsWith("/api/doc-notas") && ["GET", "POST", "DELETE"].includes(req.method));
     const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clavePuente = String(process.env.PP_PUENTE_CLAVE || "");
     if (esChat && puente && clavePuente) {
       (async () => {
-        const cuerpo = req.method === "POST" ? await new Promise((ok, ko) => { const t = []; let n = 0; req.on("data", c => { n += c.length; if (n > 30 * 1024 * 1024) { ko(new Error("grande")); req.destroy(); } else t.push(c); }); req.on("end", () => ok(Buffer.concat(t))); req.on("error", ko); }) : undefined;
+        const cuerpo = ["POST", "DELETE"].includes(req.method) ? await new Promise((ok, ko) => { const t = []; let n = 0; req.on("data", c => { n += c.length; if (n > 30 * 1024 * 1024) { ko(new Error("grande")); req.destroy(); } else t.push(c); }); req.on("end", () => ok(Buffer.concat(t))); req.on("error", ko); }) : undefined;
         const r = await fetch(puente + req.url, { method: req.method, body: cuerpo, signal: AbortSignal.timeout(60000),
           headers: { "X-Clave": clavePuente, "X-Pp-Cliente": encodeURIComponent(carpeta), ...(cuerpo ? { "Content-Type": req.headers["content-type"] || "application/json" } : {}) } });
         const datos = Buffer.from(await r.arrayBuffer()), cab = { "Content-Type": r.headers.get("content-type") || "application/json", "Cache-Control": "no-store" };
