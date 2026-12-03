@@ -117,7 +117,7 @@ def rebrand(path):
         text = img_uri("mobile-logo").sub(r"\1/logo-pp.png?v=pp7\2", text)
         text = re.sub(r'(href="/(?:favicon|apple-touch-icon)\.png)\?v=\d+', r"\1?v=pp7", text)
         text = text.replace('href="/manifest.webmanifest?v=5"', 'href="/manifest.webmanifest?v=pp8"')
-        text = re.sub(r'(<link rel="stylesheet" href="/styles\.css)(\?v=[^"]*)?"', r'\1\2"><link rel="stylesheet" href="/pp-theme.css?v=pp25"', text, count=1)
+        text = re.sub(r'(<link rel="stylesheet" href="/styles\.css)(\?v=[^"]*)?"', r'\1\2"><link rel="stylesheet" href="/pp-theme.css?v=pp26"', text, count=1)
     if path.name == "app.js":
         viejo = 'if(!user)return fallo("Usuario o contraseña incorrectos.");'
         assert text.count(viejo) == 1, "app.js ha cambiado: revisar el acceso de las cuentas de cliente"

@@ -284,3 +284,13 @@ html body.pp-molinero:not(#pp):not(#pp) .client-fiscal-header *::before,html bod
   html body:not(#pp):not(#pp) .account-card .account-hero .eyebrow{margin:0 0 8px!important}
   html body:not(#pp):not(#pp) .account-card .account-hero>p:last-child{margin:8px 0 0!important}
 }
+
+/* Aviso de versión nueva: el mismo de la app de Asesoría Molinero, con los colores de ProPymes */
+.app-update-notice{position:fixed;z-index:9500;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px));display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:10px 10px 10px 12px;border-radius:20px;background:radial-gradient(140% 160% at 85% 0%,#1d4e80 0%,#07213d 55%,#051a31 100%);color:#fff;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 22px 44px -18px rgba(5,26,49,.7),0 0 0 1px rgba(255,255,255,.08) inset;opacity:0;transform:translate(-50%,20px);transition:opacity .3s,transform .35s cubic-bezier(.22,1,.36,1)}
+.app-update-notice.on{opacity:1;transform:translate(-50%,0)}.app-update-notice.fuera{opacity:0;transform:translate(-50%,20px)}
+.aun-ico{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(233,214,182,.16);color:#e9d6b6}
+.app-update-notice.cargando .aun-ico svg{animation:aun-gira 1s linear infinite}@keyframes aun-gira{to{transform:rotate(360deg)}}
+.aun-txt{min-width:0}.aun-txt b{display:block;font-size:14px;font-weight:650}.aun-txt small{display:block;margin-top:2px;font-size:12px;color:rgba(255,255,255,.65)}
+.app-update-notice [data-update]{flex:none;height:38px;padding:0 16px;border:0;border-radius:12px;background:#e9d6b6;color:#07213d;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.app-update-notice [data-later]{flex:none;width:30px;height:30px;border:0;border-radius:10px;background:none;color:rgba(255,255,255,.6);font-size:22px;line-height:1;cursor:pointer}
+@media(max-width:760px){.app-update-notice{bottom:calc(env(safe-area-inset-bottom) + 96px);width:calc(100vw - 24px)}.aun-txt{flex:1}.aun-txt small{display:none}}

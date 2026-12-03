@@ -22,11 +22,10 @@ async function checkForApplicationUpdate(){
 function showApplicationUpdateNotice(){
   if(document.querySelector(".app-update-notice"))return;
   const notice=document.createElement("div");notice.className="app-update-notice";notice.setAttribute("role","status");
-  notice.style.cssText="position:fixed;z-index:5000;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:10px 10px 10px 18px;border-radius:999px;background:#0a243f;color:#fff;font:600 14px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 16px 36px -14px rgba(10,36,63,.6)";
-  notice.innerHTML='<span>Hay una versión nueva de la aplicación</span><button type="button" data-update style="border:0;border-radius:999px;padding:8px 14px;background:#fff;color:#0a243f;font:inherit;cursor:pointer">Actualizar</button><button type="button" data-later aria-label="Más tarde" style="border:0;background:none;color:rgba(255,255,255,.7);font:400 20px/1 Arial,sans-serif;padding:4px 6px;cursor:pointer">×</button>';
-  notice.querySelector("[data-update]").onclick=()=>location.reload();
-  notice.querySelector("[data-later]").onclick=()=>notice.remove();
-  document.body.appendChild(notice);
+  notice.innerHTML='<span class="aun-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></span><span class="aun-txt"><b>Nueva versión disponible</b><small>Actualiza para ver las últimas mejoras</small></span><button type="button" data-update>Actualizar</button><button type="button" data-later aria-label="Más tarde">×</button>';
+  notice.querySelector("[data-update]").onclick=()=>{notice.classList.add("cargando");notice.querySelector("[data-update]").textContent="Actualizando…";location.reload()};
+  notice.querySelector("[data-later]").onclick=()=>{notice.classList.add("fuera");setTimeout(()=>notice.remove(),250);setTimeout(()=>checkForApplicationUpdate(),30*60*1000)};
+  document.body.appendChild(notice);requestAnimationFrame(()=>notice.classList.add("on"));
 }
 checkForApplicationUpdate();
 setInterval(checkForApplicationUpdate,20000);
