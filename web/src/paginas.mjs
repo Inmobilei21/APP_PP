@@ -33,6 +33,7 @@ const mapa = () => `<div class="mapa" data-mapa="${E.mapaEmbed}">
 export const ldNegocio = {
   "@context": "https://schema.org", "@type": "AccountingService", name: "ProPymes Asesores",
   legalName: E.razon, url: E.web, telephone: "+34 953 24 40 01", email: E.email, image: `${E.web}/img/compartir.jpg`,
+  logo: E.logo, sameAs: E.perfiles, hasMap: E.mapa, taxID: E.nif,
   address: { "@type": "PostalAddress", streetAddress: E.direccion, postalCode: E.cp, addressLocality: E.ciudad, addressRegion: "Jaén", addressCountry: "ES" },
   openingHoursSpecification: [{ "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "09:00", closes: "20:00" }],
   areaServed: "Jaén", priceRange: "€€",

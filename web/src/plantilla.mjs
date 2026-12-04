@@ -4,7 +4,7 @@ import { R } from "./rutas.mjs";
 import { icono, WHATSAPP } from "./iconos.mjs";
 
 export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const V = "4";   // versión de css/js (caché)
+const V = "5";   // versión de css/js (caché)
 
 // ruta: dirección pública de la página («/», «/fiscal», «/post/…»). La canónica es siempre el dominio definitivo.
 export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts = [], claseBody = "", jsonLd = null, indexar = true, tipo = "website", imagen = "" }) {

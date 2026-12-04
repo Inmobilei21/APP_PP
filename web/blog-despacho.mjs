@@ -2,7 +2,7 @@
 // servidor.mjs llama a actualizarBlog() al arrancar y cada 5 minutos: lee los publicados en
 // GET <app del despacho>/api/web/blog y vuelve a generar la web en web/dist. Si la app no responde,
 // se queda la última versión generada (o src/posts.json al arrancar).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generar } from "./src/generar.mjs";
@@ -39,5 +39,23 @@ export async function actualizarBlog() {
     mkdirSync(dirname(join(DIST, ruta)), { recursive: true });
     writeFileSync(join(DIST, ruta), contenido);
   }
+  await portadasPng(cargarPosts(tmp)).catch(e => console.warn("[blog] portadas PNG:", e.message));
   return { n: lista.length, cambios: true };
+}
+
+// Portadas en PNG de los artículos sin foto (Google solo acepta JPG/PNG/WebP en los datos estructurados).
+// Las dibuja la app del despacho con el diseño de la marca; se rehacen si cambia el título.
+async function portadasPng(posts) {
+  const indice = join(RAIZ, ".portadas-png.json"), hechas = (() => { try { return JSON.parse(readFileSync(indice, "utf8")); } catch { return {}; } })();
+  mkdirSync(join(DIST, "img", "portadas"), { recursive: true });
+  for (const p of posts) {
+    if (p.coverUrl) continue;
+    const destino = join(DIST, "img", "portadas", `${p.slug}.png`);
+    if (hechas[p.slug] === p.title && existsSync(destino)) continue;
+    const r = await fetch(`${DESPACHO}/api/web/portada.png?titulo=${encodeURIComponent(p.title)}`, { signal: AbortSignal.timeout(20e3) });
+    if (!r.ok) throw new Error(`la app respondió ${r.status}`);
+    writeFileSync(destino, Buffer.from(await r.arrayBuffer()));
+    hechas[p.slug] = p.title;
+  }
+  writeFileSync(indice, JSON.stringify(hechas));
 }

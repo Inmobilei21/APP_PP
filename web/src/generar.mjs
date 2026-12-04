@@ -37,6 +37,8 @@ ${l.map((t, i) => `<text x="160" y="${y0 + i * tam * 1.15}" font-family="Georgia
 export function listaPaginas(posts = []) {
   // Todas las tarjetas del blog llevan la portada de la marca (mismo estilo); la foto, si la hay, va dentro del artículo.
   for (const p of posts) { p.portadaMarca = `/img/portadas/${p.slug}.svg`; if (!p.coverUrl) { p.coverUrl = p.portadaMarca; p.portadaGenerada = true; } }
+  // Para Google y para compartir hace falta una imagen JPG/PNG: la portada generada también se guarda en PNG (blog-despacho.mjs).
+  const imagenPost = p => p.portadaGenerada ? `${E.web}${encodeURI(`/img/portadas/${p.slug}.png`)}` : (/^https?:/.test(p.coverUrl) ? p.coverUrl : `${E.web}${encodeURI(p.coverUrl)}`);
   const lista = [
     { ruta: R.inicio, activo: "inicio", titulo: "Asesoría en Jaén para pymes y autónomos | ProPymes",
       descripcion: "Asesoría fiscal, contable, laboral y jurídica en Jaén para pymes y autónomos. Oficina en Avda. de Granada. Primera consulta sin compromiso.",
@@ -50,12 +52,12 @@ export function listaPaginas(posts = []) {
         descripcion: t.desc || s.intro, cuerpo: P.servicio(s),
         jsonLd: [{ "@context": "https://schema.org", "@type": "Service", name: t.titulo || s.nombre, serviceType: s.nombre, description: t.desc || s.intro,
           areaServed: { "@type": "City", name: "Jaén" }, url: `${E.web}${encodeURI(R.srv(s))}`,
-          provider: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web, telephone: "+34 953 24 40 01" } }, ...(t.faq ? [faqLd(t)] : [])] };
+          provider: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web, telephone: "+34 953 24 40 01", logo: E.logo, sameAs: E.perfiles } }, ...(t.faq ? [faqLd(t)] : [])] };
     }),
     { ruta: R.nosotros, activo: "nosotros", titulo: "Nuestro equipo de asesores en Jaén | ProPymes",
       descripcion: "Asesores fiscales, contables y auditores con más de cuatro décadas de experiencia, en la Avenida de Granada de Jaén. Conozca ProPymes.",
       cuerpo: P.nosotros(), jsonLd: { "@context": "https://schema.org", "@type": "AboutPage", url: `${E.web}${encodeURI(R.nosotros)}`,
-        mainEntity: { "@type": "AccountingService", name: "ProPymes Asesores", legalName: E.razon, taxID: E.nif, url: E.web, telephone: "+34 953 24 40 01",
+        mainEntity: { "@type": "AccountingService", name: "ProPymes Asesores", legalName: E.razon, taxID: E.nif, url: E.web, telephone: "+34 953 24 40 01", logo: E.logo, sameAs: E.perfiles, image: `${E.web}/img/compartir.jpg`,
           address: { "@type": "PostalAddress", streetAddress: E.direccion, postalCode: E.cp, addressLocality: E.ciudad, addressCountry: "ES" },
           knowsAbout: SERVICIOS.map(s => s.nombre),
           department: ["Fiscal y contable", "Laboral", "Jurídico", "Auditoría"].map(n => ({ "@type": "Organization", name: `Área ${n.toLowerCase()} de ProPymes Asesores` })) } } },
@@ -78,13 +80,13 @@ export function listaPaginas(posts = []) {
   for (const p of posts) {
     const otros = posts.filter(x => x !== p);
     lista.push({ ruta: R.post(p), activo: "blog", tipo: "article", titulo: tituloPost(p), descripcion: p.descripcion,
-      imagen: p.portadaGenerada ? "" : p.coverUrl, cuerpo: P.articulo(p, otros), prioridad: 0.6, lastmod: p.updatedISO || p.dateISO,
+      imagen: imagenPost(p), cuerpo: P.articulo(p, otros), prioridad: 0.6, lastmod: p.updatedISO || p.dateISO,
       jsonLd: { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.descripcion,
-        datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: (!p.portadaGenerada && p.coverUrl) || undefined,
+        datePublished: p.dateISO, dateModified: p.updatedISO || p.dateISO, image: { "@type": "ImageObject", url: imagenPost(p), width: 1200, height: 630 },
         mainEntityOfPage: `${E.web}${encodeURI(R.post(p))}`,
         author: { "@type": "Organization", name: "Equipo de asesores de ProPymes", url: `${E.web}${encodeURI(R.nosotros)}#equipo`,
           parentOrganization: { "@type": "AccountingService", name: "ProPymes Asesores", url: E.web } },
-        publisher: { "@type": "Organization", name: "ProPymes Asesores", url: E.web } } });
+        publisher: { "@type": "Organization", name: "ProPymes Asesores", url: E.web, logo: { "@type": "ImageObject", url: `${E.web}/img/logo-horizontal.png` } } } });
   }
   return lista;
 }

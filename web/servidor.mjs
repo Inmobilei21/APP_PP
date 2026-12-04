@@ -119,7 +119,9 @@ export function crearServidor() {
       globalThis.actualizarBlogYa?.();
       return;
     }
-    const f = await archivo(ruta === "/" ? "index.html" : ruta);
+    let f = await archivo(ruta === "/" ? "index.html" : ruta);
+    // Portada PNG de un artículo que aún no se ha descargado: se da la imagen general de la web.
+    if (!f && /^\/img\/portadas\/[^/]+\.png$/.test(ruta)) f = await archivo("/img/compartir.jpg");
     if (!f) {
       const pagina404 = await readFile(join(DIST, "404")).catch(() => "Página no encontrada");
       res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" }).end(pagina404);

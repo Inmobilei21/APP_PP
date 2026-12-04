@@ -22,6 +22,11 @@ export const EMPRESA = {
   mapa: "https://www.google.com/maps/search/?api=1&query=ProPymes+Asesores+Avenida+de+Granada+29+Ja%C3%A9n",
   mapaEmbed: "https://www.google.com/maps?q=Avenida+de+Granada+29,+23003+Ja%C3%A9n&output=embed",
   lema: "Donde hay compromiso, hay éxito",
+  logo: "https://www.propymesasesores.es/img/logo-horizontal.png",
+  // Perfiles de la asesoría en otras webs (datos estructurados «sameAs»). Añadir aquí Instagram y LinkedIn cuando estén.
+  perfiles: [
+    "https://g.page/r/CVTp-U93CLLBEBM",
+  ],
 };
 
 // Formularios de Wix (sitio nuevo) y cliente OAuth de la web.
