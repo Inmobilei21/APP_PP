@@ -13,7 +13,7 @@
   const SB = Cap.Plugins?.StatusBar;
   let estilo = "";
   const barra = () => {
-    const acceso = Boolean(document.querySelector(".l2-form")?.offsetParent);
+    const acceso = Boolean(document.querySelector(".l2-form")?.offsetParent) || Boolean(document.getElementById("splash"));
     const nuevo = acceso ? "DARK" : "LIGHT";
     if (SB && nuevo !== estilo) { estilo = nuevo; SB.setStyle({ style: nuevo }).catch(() => {}); }
   };

@@ -303,6 +303,13 @@ html.app-nativa .splash-logo img{opacity:1!important;transform:none!important;fi
 html.app-nativa .splash-logo::after{animation-delay:.6s!important}
 html.app-nativa .splash-barra{width:132px!important;height:3px!important;border-radius:3px!important;background:rgba(255,255,255,.1)!important;opacity:1!important;animation:none!important;position:absolute;left:50%;top:calc(100% + 26px);transform:translateX(-50%)}
 html.app-nativa .splash-contenido{gap:0!important}
+/* Mismo encuadre que la imagen de arranque del iPhone (logo de 1060 px centrado en un cuadrado de 2732 px que llena la
+   pantalla por el alto): así el logo no «salta» al pasar de la pantalla nativa a la de la web; solo aparece la barra. */
+html.app-nativa .splash-contenido{position:fixed!important;inset:0!important;display:block!important;transform:none!important;margin:0!important;padding:0!important;width:auto!important;height:auto!important}
+html.app-nativa .splash-logo{position:absolute!important;left:50%!important;top:50%!important;width:38.8vh!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;transform:translate(-50%,-50%)!important;animation:none!important}
+html.app-nativa .splash-logo::before,html.app-nativa .splash-logo::after{display:none!important}
+html.app-nativa .splash-logo img{width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;display:block!important}
+html.app-nativa .splash-barra{position:absolute!important;top:calc(50% + 11.8vh + 26px)!important;left:50%!important;transform:translateX(-50%)!important}
 html.app-nativa .splash-barra span{background:linear-gradient(90deg,rgba(233,214,182,.35),#e9d6b6)!important;box-shadow:0 0 10px rgba(233,214,182,.55)!important;animation:splash-carga 2.4s cubic-bezier(.4,0,.3,1) .15s forwards!important}
 html.app-nativa #splash.saliendo .splash-contenido{animation:splash-desvanecer .5s ease forwards!important}
 
