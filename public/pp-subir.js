@@ -22,9 +22,16 @@
 
   const css = document.createElement("style");
   css.textContent = `
-html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template-columns:repeat(2,1fr) 76px repeat(2,1fr)!important}
-html body:not(#pp):not(#pp) .c2-nav button.pp-mas{position:relative;display:grid!important;place-items:center;align-self:center;justify-self:center;width:58px!important;height:58px!important;margin-top:-30px!important;border-radius:50%!important;border:4px solid #f4f1ec!important;background:linear-gradient(145deg,#14345c,#07213d)!important;color:#e9d6b6!important;box-shadow:0 10px 22px -6px rgba(7,33,61,.55)!important;padding:0!important;cursor:pointer;transition:transform .15s}
-html body:not(#pp):not(#pp) .c2-nav button.pp-mas:active{transform:scale(.94)}html body:not(#pp):not(#pp) .c2-nav button.pp-mas svg{width:26px!important;height:26px!important;display:block}
+/* Isla inferior con un hueco cóncavo en el centro; el «+» va suelto en su círculo, sin tocar la isla. */
+html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template-columns:repeat(2,1fr) 84px repeat(2,1fr)!important;background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.c2-nav .pp-hueco{display:block;pointer-events:none}
+.pp-isla{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));height:68px;z-index:3099;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(10,36,63,.2)) drop-shadow(0 0 1px rgba(10,36,63,.12))}
+.pp-isla i{position:absolute;inset:0;border-radius:24px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-mask:radial-gradient(circle 37px at 50% 4px,transparent 36.5px,#000 37.5px);mask:radial-gradient(circle 37px at 50% 4px,transparent 36.5px,#000 37.5px)}
+.pp-mas{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px) + 68px - 4px - 29px);z-index:3101;width:58px;height:58px;margin-left:-29px;border-radius:50%;border:0;display:grid;place-items:center;padding:0;cursor:pointer;
+  background:linear-gradient(145deg,#1a3f6b,#07213d);color:#e9d6b6;box-shadow:0 10px 20px -6px rgba(7,33,61,.55),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .15s;-webkit-tap-highlight-color:transparent}
+.pp-mas:active{transform:scale(.93)}.pp-mas svg{width:26px;height:26px;display:block}
+.pp-isla[hidden],.pp-mas[hidden]{display:none!important}
 .pps-capa{position:fixed;inset:0;z-index:100100;background:rgba(7,33,61,.45);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif;animation:ppsFondo .2s ease}
 @keyframes ppsFondo{from{background:rgba(7,33,61,0)}}@keyframes ppsSube{from{transform:translateY(100%)}to{transform:none}}
 .pps-hoja{width:100%;max-width:560px;background:#fff;border-radius:26px 26px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 22px);box-shadow:0 -10px 40px rgba(7,33,61,.25);animation:ppsSube .26s cubic-bezier(.2,.8,.2,1);color:#07213d;max-height:92vh;overflow:auto}
@@ -54,18 +61,29 @@ html body:not(#pp):not(#pp) .c2-nav button.pp-mas:active{transform:scale(.94)}ht
   document.head.appendChild(css);
 
   // ---------- Botón «+» en la barra ----------
+  let isla = null, boton = null;
   function ponerBoton() {
     const nav = document.querySelector("body.client-preview-mode .c2-nav");
-    if (!nav) return;
-    if (!esCliente()) { nav.querySelector(".pp-mas")?.remove(); nav.classList.remove("pp-con-mas"); return; }
-    if (nav.querySelector(".pp-mas")) return;
-    const b = document.createElement("button"); b.type = "button"; b.className = "pp-mas"; b.innerHTML = IC.mas;
-    b.setAttribute("aria-label", "Añadir documento o foto");
-    b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); menu(); });
-    const botones = [...nav.querySelectorAll(":scope > button")];
-    nav.insertBefore(b, botones[2] || null); nav.classList.add("pp-con-mas");
+    const visible = nav && esCliente() && nav.getClientRects().length > 0 && getComputedStyle(nav).display !== "none" && getComputedStyle(nav).visibility !== "hidden";
+    // ¿Hay otra pantalla encima de la barra (chat, visor, perfil…)? Entonces tampoco se ve el «+».
+    let tapada = false;
+    if (visible) { const b1 = nav.querySelector(":scope > button"), r = b1?.getBoundingClientRect(); const el = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); tapada = !!el && !nav.contains(el) && !el.closest(".pp-isla,.pp-mas"); }
+    if (!visible || tapada) { if (isla) isla.hidden = true; if (boton) boton.hidden = true; return; }
+    if (!nav.querySelector(".pp-hueco")) {
+      const hueco = document.createElement("span"); hueco.className = "pp-hueco"; hueco.setAttribute("aria-hidden", "true");
+      const botones = [...nav.querySelectorAll(":scope > button")];
+      nav.insertBefore(hueco, botones[2] || null); nav.classList.add("pp-con-mas");
+    }
+    if (!isla) { isla = document.createElement("div"); isla.className = "pp-isla"; isla.innerHTML = "<i></i>"; document.body.appendChild(isla); }
+    if (!boton) {
+      boton = document.createElement("button"); boton.type = "button"; boton.className = "pp-mas"; boton.innerHTML = IC.mas;
+      boton.setAttribute("aria-label", "Añadir documento o foto");
+      boton.addEventListener("click", e => { e.preventDefault(); menu(); });
+      document.body.appendChild(boton);
+    }
+    isla.hidden = false; boton.hidden = false;
   }
-  setInterval(ponerBoton, 600);
+  setInterval(ponerBoton, 300);
 
   // ---------- Hoja inferior ----------
   function hoja(html) {
