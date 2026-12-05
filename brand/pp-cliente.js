@@ -137,6 +137,8 @@
   const listSent = async () => (await asPromise((await store("readonly")).getAll())).sort((a, b) => b.date.localeCompare(a.date));
   const saveSent = async item => asPromise((await store("readwrite")).put(item));
   const deleteSent = async id => asPromise((await store("readwrite")).delete(id));
+  // Para el botón «+» de la barra inferior (pp-subir.js): lo que se envía desde ahí también queda en «Documentos enviados».
+  window.ppGuardarEnviado = async item => { await saveSent(item); if (document.querySelector(".client-fiscal-overlay")) renderSentSection(); };
   const sizeText = bytes => bytes > 1048576 ? `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const dateText = iso => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
 

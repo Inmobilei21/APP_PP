@@ -8,6 +8,10 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
         <string>ProPymes Asesores</string>
+	<key>NSCameraUsageDescription</key>
+	<string>La cámara se usa para escanear facturas y documentos y enviarlos a tu asesor.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Se usa para adjuntar fotos de facturas y documentos y enviarlas a tu asesor.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleDocumentTypes</key>
