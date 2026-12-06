@@ -250,7 +250,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp40"></script><script src="/pp-subir.js?v=2"></script><script src="/doc-notas.js?v=1"></script><script src="/firmas.js?v=2"></script><script src="/propymes/servicios/pp-servicios.js?v=4" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp40"></script><script src="/pp-subir.js?v=3"></script><script src="/doc-notas.js?v=1"></script><script src="/firmas.js?v=2"></script><script src="/propymes/servicios/pp-servicios.js?v=4" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 

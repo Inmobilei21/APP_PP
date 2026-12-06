@@ -32,9 +32,9 @@ html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template
   background:linear-gradient(145deg,#1a3f6b,#07213d);color:#e9d6b6;box-shadow:0 10px 20px -6px rgba(7,33,61,.55),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .15s;-webkit-tap-highlight-color:transparent}
 .pp-mas:active{transform:scale(.93)}.pp-mas svg{width:26px;height:26px;display:block}
 .pp-isla[hidden],.pp-mas[hidden]{display:none!important}
-.pps-capa{position:fixed;inset:0;z-index:100100;background:rgba(7,33,61,.45);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif;animation:ppsFondo .2s ease}
+.pps-capa{position:fixed;inset:0;touch-action:none;overscroll-behavior:contain;z-index:100100;background:rgba(7,33,61,.45);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif;animation:ppsFondo .2s ease}
 @keyframes ppsFondo{from{background:rgba(7,33,61,0)}}@keyframes ppsSube{from{transform:translateY(100%)}to{transform:none}}
-.pps-hoja{width:100%;max-width:560px;background:#fff;border-radius:26px 26px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 22px);box-shadow:0 -10px 40px rgba(7,33,61,.25);animation:ppsSube .26s cubic-bezier(.2,.8,.2,1);color:#07213d;max-height:92vh;overflow:auto}
+.pps-hoja{width:100%;max-width:560px;background:#fff;border-radius:26px 26px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 22px);box-shadow:0 -10px 40px rgba(7,33,61,.25);animation:ppsSube .26s cubic-bezier(.2,.8,.2,1);color:#07213d;max-height:92vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .pps-asa{width:40px;height:5px;border-radius:5px;background:#d9dee6;margin:0 auto 14px}
 .pps-hoja h3{margin:0 0 4px;font-size:19px}.pps-hoja>p{margin:0 0 16px;color:#5b6475;font-size:14px}
 .pps-opcion{display:flex;align-items:center;gap:14px;width:100%;padding:14px;margin:0 0 10px;border:1.5px solid #ece6dc;border-radius:18px;background:#fbfaf7;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -49,7 +49,7 @@ html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template
 .pps-anadir{flex:0 0 auto;width:92px;height:124px;border-radius:12px;border:1.5px dashed #c9b99e;background:#fff;color:#94713e;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;align-content:center;gap:6px}.pps-anadir b{font-size:26px;font-weight:400;line-height:1}
 .pps-ajuste{display:flex;align-items:center;gap:10px;font-size:14px;color:#1f2937;margin:2px 0 14px}.pps-ajuste input{width:20px;height:20px;accent-color:#07213d}
 .pps-etq{display:block;font-size:13px;font-weight:700;color:#334155;margin:4px 0 8px}
-.pps-tipos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.pps-tipos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .pps-tipo{display:grid;justify-items:center;gap:6px;padding:14px 8px;border:2px solid #e3dccf;border-radius:16px;background:#fff;font:600 14px Inter,system-ui,sans-serif;color:#07213d;cursor:pointer}
 .pps-tipo svg{width:26px;height:26px;color:#94713e}.pps-tipo.on{border-color:#07213d;background:#07213d;color:#fff}.pps-tipo.on svg{color:#e9d6b6}
 .pps-nombre{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #d6dde6;border-radius:14px;font:16px Inter,system-ui,sans-serif;color:#07213d;margin-bottom:6px}
@@ -86,15 +86,29 @@ html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template
   setInterval(ponerBoton, 300);
 
   // ---------- Hoja inferior ----------
+  // Mientras la ventana está abierta, el fondo no se mueve (en iPhone hace falta fijar la página).
+  let scrollGuardado = null;
+  function bloquearFondo() {
+    if (scrollGuardado !== null) return;
+    scrollGuardado = window.scrollY;
+    Object.assign(document.body.style, { position: "fixed", top: `-${scrollGuardado}px`, left: "0", right: "0", width: "100%", overflow: "hidden" });
+  }
+  function soltarFondo() {
+    if (scrollGuardado === null) return;
+    const y = scrollGuardado; scrollGuardado = null;
+    for (const k of ["position", "top", "left", "right", "width", "overflow"]) document.body.style[k] = "";
+    window.scrollTo(0, y);
+  }
   function hoja(html) {
     document.querySelector(".pps-capa")?.remove();
+    bloquearFondo();
     const capa = document.createElement("div"); capa.className = "pps-capa";
     capa.innerHTML = `<div class="pps-hoja" role="dialog" aria-modal="true"><div class="pps-asa"></div>${html}</div>`;
     capa.addEventListener("click", e => { if (e.target === capa) cerrar(); });
     document.body.appendChild(capa);
     return capa.querySelector(".pps-hoja");
   }
-  const cerrar = () => document.querySelector(".pps-capa")?.remove();
+  const cerrar = () => { document.querySelector(".pps-capa")?.remove(); soltarFondo(); };
   function elegir({ accept, multiple, capture }) {
     return new Promise(resolve => {
       const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = !!multiple;
@@ -193,8 +207,8 @@ html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template
         </div>
         ${varias ? `<label class="pps-ajuste"><input type="checkbox" data-unir ${unir ? "checked" : ""}> Es un solo documento (unir las ${paginas.length} hojas en un PDF)</label>` : ""}
         ${hayImgs && origen !== "escanear" ? `<label class="pps-ajuste"><input type="checkbox" data-escaner ${escaner ? "checked" : ""}> Mejorar como escáner (blanco y negro)</label>` : ""}
-        <span class="pps-etq">¿Qué tipo de factura es?</span>
-        <div class="pps-tipos"><button type="button" class="pps-tipo ${tipo === "Facturas recibidas" ? "on" : ""}" data-tipo="Facturas recibidas">${IC.recibida}Recibida<small style="font-weight:400;font-size:12px;opacity:.8">de un proveedor</small></button><button type="button" class="pps-tipo ${tipo === "Facturas emitidas" ? "on" : ""}" data-tipo="Facturas emitidas">${IC.emitida}Emitida<small style="font-weight:400;font-size:12px;opacity:.8">a un cliente tuyo</small></button></div>
+        <span class="pps-etq">¿Qué es?</span>
+        <div class="pps-tipos"><button type="button" class="pps-tipo ${tipo === "Facturas recibidas" ? "on" : ""}" data-tipo="Facturas recibidas">${IC.recibida}Recibida<small style="font-weight:400;font-size:12px;opacity:.8">de un proveedor</small></button><button type="button" class="pps-tipo ${tipo === "Facturas emitidas" ? "on" : ""}" data-tipo="Facturas emitidas">${IC.emitida}Emitida<small style="font-weight:400;font-size:12px;opacity:.8">a un cliente tuyo</small></button><button type="button" class="pps-tipo ${tipo === "Otros documentos" ? "on" : ""}" data-tipo="Otros documentos">${IC.documento}Otros<small style="font-weight:400;font-size:12px;opacity:.8">contratos, préstamos…</small></button></div>
         <span class="pps-etq">Nombre del archivo</span>
         <input class="pps-nombre" data-nombre maxlength="100" placeholder="Ej.: Factura luz noviembre" value="${esc(h.dataset.nombre || "")}" autocomplete="off">
         <p class="pps-ayuda">Se guarda en tu carpeta, en ${tipo ? `«${esc(tipo)}»` : "la carpeta del tipo de factura que elijas"}.</p>
@@ -223,7 +237,7 @@ html body:not(#pp):not(#pp).client-preview-mode .c2-nav.pp-con-mas{grid-template
     async function enviar() {
       const errorEl = h.querySelector("[data-error]"), boton = h.querySelector("[data-enviar]");
       const nombre = (h.dataset.nombre || "").trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").slice(0, 100);
-      if (!tipo) { errorEl.textContent = "Elige si es una factura recibida o emitida."; return; }
+      if (!tipo) { errorEl.textContent = "Elige si es una factura recibida, emitida u otro documento."; return; }
       if (!nombre) { errorEl.textContent = "Escribe un nombre para el archivo."; h.querySelector("[data-nombre]").focus(); return; }
       boton.disabled = true; boton.textContent = "Preparando…"; errorEl.textContent = "";
       try {
