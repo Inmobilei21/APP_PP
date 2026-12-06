@@ -15,6 +15,14 @@ const path = require("path");
 
 // Perfil del cliente: foto (se guarda también en su carpeta como «.foto-perfil.jpg», que ve la app del despacho)
 // y avisos que quiere recibir en el móvil: blog, declaraciones presentadas, chat y plazos.
+// Límite de intentos al entrar (se puede ajustar en Railway): 5 fallos seguidos bloquean esa cuenta 15 minutos,
+// y 30 fallos desde la misma conexión en 15 minutos la frenan también.
+const MAX_FALLOS = Number(process.env.PP_LOGIN_MAX_FALLOS) || 5;
+const BLOQUEO_MIN = Number(process.env.PP_LOGIN_BLOQUEO_MIN) || 15;
+const MAX_FALLOS_IP = 30;
+// Verificación en dos pasos: código de 6 cifras al correo para quien entra desde un móvil que no es de confianza
+// (sin Face ID). Se activa sola cuando la app del despacho tiene el correo de salida (SMTP); PP_DOS_PASOS=no la apaga.
+const DIAS_CONFIANZA = 30, CODIGO_MIN = 10, CODIGO_INTENTOS = 5;
 // Avisos que no se pueden desactivar (documentos importantes para firmar).
 const SIEMPRE = { firmas: "Documentos para firmar" };
 const AVISOS = { blog: "Artículos del blog", declaraciones: "Declaraciones presentadas", chat: "Mensajes del despacho", plazos: "Plazos y vencimientos" };
@@ -74,6 +82,75 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     const L = "abcdefghjkmnpqrstuvwxyz", N = "23456789", r = (set, n) => Array.from(crypto.randomBytes(n), b => set[b % set.length]).join("");
     return `${r(L, 4)}-${r(N, 4)}-${r(L, 2)}`;
   }
+  // ---- Intentos fallidos (en memoria: un reinicio los pone a cero) ----
+  const fallos = new Map(), fallosIp = new Map();
+  const ipDe = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
+  const bloqueoDe = usuario => { const f = fallos.get(norma(usuario)); return f && f.hasta > Date.now() ? f.hasta : 0; };
+  function anotarFallo(usuario, ip) {
+    const k = norma(usuario), f = fallos.get(k) || { n: 0, hasta: 0 };
+    f.n++; f.ultimo = Date.now();
+    if (f.n >= MAX_FALLOS) { f.n = 0; f.hasta = Date.now() + BLOQUEO_MIN * 60000; console.warn(`[cuentas-cliente] ${usuario}: bloqueado ${BLOQUEO_MIN} min por ${MAX_FALLOS} intentos fallidos`); }
+    fallos.set(k, f);
+    const i = fallosIp.get(ip) || { n: 0, desde: Date.now() };
+    if (Date.now() - i.desde > BLOQUEO_MIN * 60000) { i.n = 0; i.desde = Date.now(); }
+    i.n++; fallosIp.set(ip, i);
+    return f;
+  }
+  // ---- Móviles de confianza (cookie pp_disp; en el servidor solo se guarda su huella) ----
+  const dispFile = path.join(dataDirectory, "pp-cliente-dispositivos.json");
+  const DISP = "pp_disp";
+  const huella = v => crypto.createHash("sha256").update(String(v)).digest("hex");
+  const dispositivos = () => { try { return JSON.parse(fs.readFileSync(dispFile, "utf8")) || {}; } catch { return {}; } };
+  const guardarDisp = d => { try { fs.mkdirSync(dataDirectory, { recursive: true }); const tmp = `${dispFile}.tmp`; fs.writeFileSync(tmp, JSON.stringify(d), { mode: 0o600 }); fs.renameSync(tmp, dispFile); } catch {} };
+  const dispCookie = req => { const it = (req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith(`${DISP}=`)); return it ? decodeURIComponent(it.slice(DISP.length + 1)) : ""; };
+  function dispositivoConfiable(req, usuario) {
+    const t = dispCookie(req); if (!t) return null;
+    const lista = dispositivos()[norma(usuario)] || [], h = huella(t);
+    return lista.find(x => x.h === h && x.expira > Date.now()) || null;
+  }
+  function confiarDispositivo(req, usuario) {
+    const d = dispositivos(), k = norma(usuario), ahora = Date.now();
+    let t = dispCookie(req); const h0 = t && huella(t);
+    const lista = (d[k] || []).filter(x => x.expira > ahora && x.h !== h0);
+    if (!t || !/^[0-9a-f]{64}$/.test(t)) t = crypto.randomBytes(32).toString("hex");
+    lista.push({ h: huella(t), expira: ahora + DIAS_CONFIANZA * 864e5 });
+    d[k] = lista.slice(-10); guardarDisp(d);
+    return `${DISP}=${t}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${400 * 86400}`;
+  }
+  const olvidarDispositivos = usuario => { const d = dispositivos(); if (d[norma(usuario)]) { delete d[norma(usuario)]; guardarDisp(d); } };
+  // ---- Código por correo (lo envía la app del despacho por el puente, con su correo de salida) ----
+  const esCorreo = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || ""));
+  const ocultar = v => { const [a, b] = String(v).split("@"); return `${a.slice(0, 2)}${"•".repeat(Math.max(2, a.length - 2))}@${b}`; };
+  let correo = { listo: false, comprobado: 0 };
+  async function correoListo() {
+    if (String(process.env.PP_DOS_PASOS || "").toLowerCase() === "no") return false;
+    const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clave = String(process.env.PP_PUENTE_CLAVE || "");
+    if (!puente || !clave) return false;
+    if (Date.now() - correo.comprobado < 10 * 60000) return correo.listo;
+    try { const r = await fetch(`${puente}/api/puente/correo-estado`, { headers: { "X-Clave": clave }, signal: AbortSignal.timeout(8000) }); correo = { listo: r.ok && Boolean((await r.json()).listo), comprobado: Date.now() }; }
+    catch { correo = { listo: false, comprobado: Date.now() - 9 * 60000 }; }
+    return correo.listo;
+  }
+  async function enviarCodigo(s, cuenta, user) {
+    const codigo = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    s.codigo = { h: huella(`${s.usuario}:${codigo}`), expira: Date.now() + CODIGO_MIN * 60000, intentos: 0 };
+    s.envios = (s.envios || []).filter(t => Date.now() - t < 3600000).concat(Date.now());
+    guardar();
+    const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, "");
+    const r = await fetch(`${puente}/api/puente/codigo-correo`, { method: "POST", signal: AbortSignal.timeout(20000),
+      headers: { "Content-Type": "application/json", "X-Clave": String(process.env.PP_PUENTE_CLAVE || "") },
+      body: JSON.stringify({ para: cuenta.usuario, codigo, nombre: user?.name || "", despacho: cuenta.despacho || "ProPymes Asesores", minutos: CODIGO_MIN }) });
+    if (!r.ok) throw new Error(`el despacho respondió ${r.status}`);
+  }
+  // Pide el código si hace falta (móvil que no es de confianza y correo disponible). Devuelve true si queda pendiente.
+  async function exigirCodigo(req, s, cuenta, user) {
+    if (!esCorreo(cuenta.usuario) || dispositivoConfiable(req, cuenta.usuario) || !(await correoListo())) return false;
+    s.dosPasos = "pendiente";
+    try { await enviarCodigo(s, cuenta, user); }
+    catch (e) { console.warn(`[cuentas-cliente] No se pudo enviar el código a ${cuenta.usuario}: ${e.message}. Se entra sin código.`); delete s.dosPasos; delete s.codigo; guardar(); return false; }
+    return true;
+  }
+  const conPasos = (user, s) => ({ ...user, dosPasos: s.dosPasos || "", correoOculto: s.dosPasos ? ocultar(s.usuario) : "" });
   const cerrarSesionesDe = usuario => { let c = false; for (const [k, v] of sessions) if (norma(v.usuario) === norma(usuario)) { sessions.delete(k); c = true; } if (c) guardar(); };
 
   // Carpeta del cliente en la base de datos de la app: exacto, luego sin mayúsculas/acentos/signos, luego por inicio (si es único).
@@ -195,22 +272,31 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
   return function handle(req, res, requestPath) {
     if (!requestPath.startsWith("/api/")) return false;
     if (requestPath === "/api/pp-cliente/login" && req.method === "POST") {
-      leer(req).then(({ usuario, password }) => {
+      leer(req).then(async ({ usuario, password }) => {
+        const ip = ipDe(req), hasta = bloqueoDe(usuario), porIp = fallosIp.get(ip);
+        if (hasta) return json(res, 429, { error: `Demasiados intentos fallidos. Por seguridad, espera ${Math.ceil((hasta - Date.now()) / 60000)} min o pide al despacho que te desbloquee.` });
+        if (porIp && porIp.n >= MAX_FALLOS_IP && Date.now() - porIp.desde < BLOQUEO_MIN * 60000) return json(res, 429, { error: "Demasiados intentos desde esta conexión. Espera unos minutos." });
         const cuenta = cuentas().find(c => norma(c.usuario) === norma(usuario));
         const salt = cuenta ? cuenta.salt : "00000000000000000000000000000000";
         const calc = crypto.scryptSync(String(password || ""), salt, 64);
         const ok = cuenta && crypto.timingSafeEqual(calc, Buffer.from(cuenta.hash, "hex"));
-        if (!ok) return json(res, 401, { error: "Usuario o contraseña incorrectos." });
+        if (!ok) {
+          const f = anotarFallo(usuario, ip), quedan = MAX_FALLOS - f.n;
+          if (f.hasta > Date.now()) return json(res, 429, { error: `Demasiados intentos fallidos. Por seguridad, la cuenta queda bloqueada ${BLOQUEO_MIN} minutos.` });
+          return json(res, 401, { error: `Usuario o contraseña incorrectos.${quedan <= 2 ? ` Te ${quedan === 1 ? "queda 1 intento" : `quedan ${quedan} intentos`} antes de un bloqueo de ${BLOQUEO_MIN} minutos.` : ""}` });
+        }
+        fallos.delete(norma(usuario));
         if (cuenta.bloqueado) return json(res, 403, { error: "Tu acceso está desactivado. Ponte en contacto con el despacho." });
         const user = usuarioDe(cuenta);
         if (!user) return json(res, 503, { error: "Tu cuenta aún no está enlazada con tu carpeta. Avisa al despacho." });
-        const t = crypto.randomBytes(32).toString("hex");
-        sessions.set(t, { usuario: cuenta.usuario, expires: Date.now() + TTL }); guardar();
+        const t = crypto.randomBytes(32).toString("hex"), nueva = { usuario: cuenta.usuario, expires: Date.now() + TTL };
+        sessions.set(t, nueva); guardar();
+        await exigirCodigo(req, nueva, cuenta, user);
         try { actualizarCuenta(cuenta.usuario, { ultimoAcceso: new Date().toISOString() }); } catch {}
         // Se cierra a la vez cualquier sesión del despacho de este navegador.
         res.setHeader("Set-Cookie", [cookie(t, TTL / 1000), "app_am_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"]);
-        json(res, 200, { user });
-      }).catch(() => json(res, 400, { error: "No se pudo iniciar sesión." }));
+        json(res, 200, { user: conPasos(user, nueva) });
+      }).catch(() => { if (!res.headersSent) json(res, 400, { error: "No se pudo iniciar sesión." }); });
       return true;
     }
     // Avisos que manda la app del despacho (blog publicado, declaración presentada…), con la clave del puente.
@@ -231,7 +317,7 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
       leer(req, 8 * 1024).then(input => {
         const accion = String(input.accion || ""), carpeta = String(input.carpeta || "").trim().slice(0, 200);
         if (accion === "estado") {
-          return json(res, 200, cuentas().map(c => ({ carpeta: c.cliente, usuario: c.usuario, bloqueado: Boolean(c.bloqueado), provisional: Boolean(c.provisional), creado: c.creado || "", ultimoAcceso: c.ultimoAcceso || "" })));
+          return json(res, 200, cuentas().map(c => ({ carpeta: c.cliente, usuario: c.usuario, bloqueado: Boolean(c.bloqueado), provisional: Boolean(c.provisional), creado: c.creado || "", ultimoAcceso: c.ultimoAcceso || "", bloqueoIntentos: bloqueoDe(c.usuario) })));
         }
         if (!carpeta || /[\\/]|^\.+$/.test(carpeta)) return json(res, 400, { error: "Cliente no válido." });
         if (accion === "invitar") {
@@ -241,12 +327,16 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
           const clave = provisional(), l = cuentasArchivo().filter(c => norma(c.cliente) !== norma(carpeta));
           l.push({ usuario: correo, cliente: carpeta, despacho: String(input.despacho || "ProPymes Asesores").slice(0, 60), ...hashDe(clave), provisional: true, bloqueado: false, creado: new Date().toISOString(), ultimoAcceso: "" });
           guardarCuentas(l);
-          for (const c of cuentas()) if (norma(c.cliente) === norma(carpeta)) cerrarSesionesDe(c.usuario);
+          for (const c of cuentas()) if (norma(c.cliente) === norma(carpeta)) { cerrarSesionesDe(c.usuario); olvidarDispositivos(c.usuario); fallos.delete(norma(c.usuario)); }
           return json(res, 200, { usuario: correo, password: clave });
+        }
+        if (accion === "desbloquear-intentos") {
+          let n = 0; for (const c of cuentas()) if (norma(c.cliente) === norma(carpeta)) { fallos.delete(norma(c.usuario)); n++; }
+          return json(res, n ? 200 : 404, n ? { desbloqueado: true } : { error: "Este cliente no tiene cuenta." });
         }
         if (accion === "bloquear") {
           const l = cuentasArchivo(); let n = 0;
-          for (const c of l) if (norma(c.cliente) === norma(carpeta)) { c.bloqueado = Boolean(input.bloqueado); n++; if (c.bloqueado) cerrarSesionesDe(c.usuario); }
+          for (const c of l) if (norma(c.cliente) === norma(carpeta)) { c.bloqueado = Boolean(input.bloqueado); n++; if (c.bloqueado) { cerrarSesionesDe(c.usuario); olvidarDispositivos(c.usuario); } }
           if (!n) return json(res, 404, { error: "Este cliente aún no tiene cuenta. Invítalo primero." });
           guardarCuentas(l); return json(res, 200, { bloqueado: Boolean(input.bloqueado) });
         }
@@ -260,9 +350,53 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     // Inicio de sesión del despacho en este navegador: la sesión de cliente se cierra.
     if (requestPath === "/api/auth/login") { sessions.delete(t); guardar(); return false; }
     if (requestPath === "/api/auth/status" && req.method === "GET") {
-      if (s.expires - Date.now() < TTL - 24 * 60 * 60 * 1000) { s.expires = Date.now() + TTL; guardar(); }
-      json(res, 200, { user, needsSetup: false, users: [] }, { "Set-Cookie": cookie(t, TTL / 1000) });
+      (async () => {
+        if (s.expires - Date.now() < TTL - 24 * 60 * 60 * 1000) { s.expires = Date.now() + TTL; guardar(); }
+        // Pasados los 30 días de confianza de este móvil (sin Face ID que la renueve), se vuelve a pedir el código.
+        if (!s.dosPasos) { const cuenta = cuentas().find(c => norma(c.usuario) === norma(s.usuario)); if (cuenta) await exigirCodigo(req, s, cuenta, user); }
+        json(res, 200, { user: conPasos(user, s), needsSetup: false, users: [] }, { "Set-Cookie": cookie(t, TTL / 1000) });
+      })().catch(() => { if (!res.headersSent) json(res, 200, { user: conPasos(user, s), needsSetup: false, users: [] }); });
       return true;
+    }
+    if (requestPath === "/api/pp-cliente/codigo" && req.method === "POST") {
+      leer(req).then(({ codigo }) => {
+        if (s.dosPasos !== "pendiente") return json(res, 200, { ok: true });
+        const c = s.codigo;
+        if (!c || c.expira < Date.now()) return json(res, 400, { error: "El código ha caducado. Pide uno nuevo." });
+        const dado = String(codigo || "").replace(/\D/g, "");
+        if (dado.length !== 6 || !crypto.timingSafeEqual(Buffer.from(huella(`${s.usuario}:${dado}`)), Buffer.from(c.h))) {
+          c.intentos++;
+          if (c.intentos >= CODIGO_INTENTOS) { delete s.codigo; guardar(); return json(res, 400, { error: "Has superado los intentos. Pide un código nuevo." }); }
+          guardar(); return json(res, 400, { error: `Código incorrecto. Te quedan ${CODIGO_INTENTOS - c.intentos} intentos.` });
+        }
+        delete s.dosPasos; delete s.codigo; delete s.envios; guardar();
+        json(res, 200, { ok: true }, { "Set-Cookie": confiarDispositivo(req, s.usuario) });
+      }).catch(() => json(res, 400, { error: "No se pudo comprobar el código." }));
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/codigo/reenviar" && req.method === "POST") {
+      req.resume();
+      if (s.dosPasos !== "pendiente") { json(res, 200, { ok: true }); return true; }
+      const envios = (s.envios || []).filter(x => Date.now() - x < 3600000);
+      if (envios.length && Date.now() - envios[envios.length - 1] < 60000) { json(res, 429, { error: "Espera un minuto antes de pedir otro código." }); return true; }
+      if (envios.length >= 5) { json(res, 429, { error: "Has pedido demasiados códigos. Inténtalo dentro de una hora o llama al despacho." }); return true; }
+      const cuenta = cuentas().find(c => norma(c.usuario) === norma(s.usuario));
+      enviarCodigo(s, cuenta, user).then(() => json(res, 200, { enviado: true })).catch(() => json(res, 502, { error: "No se pudo enviar el código. Inténtalo de nuevo." }));
+      return true;
+    }
+    // Face ID correcto en un móvil que ya es de confianza: se renueva esa confianza (así no se pide el código por correo).
+    if (requestPath === "/api/pp-cliente/dispositivo/renovar" && req.method === "POST") {
+      req.resume();
+      if (s.dosPasos || !dispositivoConfiable(req, s.usuario)) { json(res, 200, { renovado: false }); return true; }
+      json(res, 200, { renovado: true }, { "Set-Cookie": confiarDispositivo(req, s.usuario) });
+      return true;
+    }
+    if (s.dosPasos === "pendiente" && requestPath !== "/api/auth/logout" && requestPath !== "/api/version") {
+      req.resume(); json(res, 403, { error: "Introduce el código que te hemos enviado por correo.", dosPasos: "pendiente" }); return true;
+    }
+    // Contraseña provisional: hasta que el cliente cree la suya, solo puede cambiarla o salir.
+    if (user.cambiarClave && !["/api/pp-cliente/clave", "/api/auth/logout", "/api/version", "/api/pp-cliente/perfil"].includes(requestPath)) {
+      req.resume(); json(res, 403, { error: "Primero tienes que crear tu contraseña.", cambiarClave: true }); return true;
     }
     if (requestPath === "/api/auth/logout" && req.method === "POST") {
       sessions.delete(t); guardar();

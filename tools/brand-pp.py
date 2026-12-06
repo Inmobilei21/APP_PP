@@ -227,6 +227,7 @@ shutil.copy2(DEMO / "pp-demo.js", pub / "pp-demo.js")
 shutil.copy2(BRAND / "pp-cliente.js", pub / "pp-cliente.js")
 shutil.copy2(BRAND / "pp-subir.js", pub / "pp-subir.js")
 shutil.copy2(BRAND / "pp-faceid.js", pub / "pp-faceid.js")
+shutil.copy2(BRAND / "pp-dospasos.js", pub / "pp-dospasos.js")
 shutil.copy2(BRAND / "pp-marca.png", pub / "pp-marca.png")   # doble P sin fondo (marca de agua del perfil)
 shutil.copy2(BRAND / "pp-gestion.js", pub / "pp-gestion.js")
 # Logo de Molinero para los clientes de Asesoría Molinero (se toma de APP.AM tal cual)
@@ -251,7 +252,7 @@ shutil.copytree(BRAND / "servicios", pub / "propymes" / "servicios", dirs_exist_
 html = (pub / "index.html").read_text(encoding="utf8")
 html, n = re.subn(r'(<link rel="stylesheet" href="/pp-theme\.css[^"]*">)', r'\1<link rel="stylesheet" href="/propymes/servicios/pp-servicios.css?v=4">', html, count=1)
 assert n == 1, "No se encontró pp-theme.css en index.html"
-html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp40"></script><script src="/pp-subir.js?v=3"></script><script src="/pp-faceid.js?v=1"></script><script src="/doc-notas.js?v=1"></script><script src="/firmas.js?v=2"></script><script src="/propymes/servicios/pp-servicios.js?v=4" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
+html, n = re.subn(r'(<script src="/app\.js[^"]*"></script>)', r'\1<script src="/pp-cliente.js?v=pp41"></script><script src="/pp-subir.js?v=3"></script><script src="/pp-faceid.js?v=2"></script><script src="/pp-dospasos.js?v=1"></script><script src="/doc-notas.js?v=1"></script><script src="/firmas.js?v=2"></script><script src="/propymes/servicios/pp-servicios.js?v=4" data-siempre></script><script src="/propymes/servicios/pp-portal.js?v=3" data-siempre></script><script src="/pp-gestion.js?v=pp20"></script><script src="/pp-demo.js?v=pp19"></script>', html, count=1)
 assert n == 1, "No se encontró app.js en index.html"
 (pub / "index.html").write_text(html, encoding="utf8")
 

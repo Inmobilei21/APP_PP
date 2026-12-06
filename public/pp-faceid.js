@@ -26,6 +26,8 @@
   async function verificar(motivo) {
     await BIO().internalAuthenticate({ reason: motivo, cancelTitle: "Cancelar", allowDeviceCredential: true, iosFallbackTitle: "Usar código" });
   }
+  // Face ID correcto en este móvil: renueva su confianza en el servidor (así no se le pide el código por correo).
+  const renovar = () => fetch("/api/pp-cliente/dispositivo/renovar", { method: "POST", credentials: "same-origin" }).catch(() => {});
   const ICONO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 16c1.5 1 3.5 1 5 0"/></svg>';
 
   const css = document.createElement("style");
@@ -66,7 +68,7 @@
       const fin = v => { capa.remove(); resolve(v); };
       capa.querySelector(".pfi-no").onclick = () => fin(false);
       capa.querySelector(".pfi-si").onclick = async () => {
-        try { await verificar(`Activar ${t.nombre} en ProPymes`); guardar({ on: true, usuario: quien(), ultima: Date.now() }); fin(true); }
+        try { await verificar(`Activar ${t.nombre} en ProPymes`); guardar({ on: true, usuario: quien(), ultima: Date.now() }); renovar(); fin(true); }
         catch (e) { if (e?.code !== "userCancel" && e?.code !== "appCancel") capa.querySelector(".pfi-err").textContent = `No se pudo activar ${t.nombre}. Inténtalo de nuevo.`; }
       };
     });
@@ -88,7 +90,7 @@
   async function revisar() {
     const id = quien(), d = leer();
     if (!id || !d.on || d.usuario !== id || bloqueando) return;
-    if (Date.now() - Number(d.ultima || 0) < PERIODO) return;
+    if (Date.now() - Number(d.ultima || 0) < PERIODO) { if (!usuario()?.dosPasos) renovar(); return; }
     const t = await comprobar();
     if (!t.disponible) return; // Face ID quitado del iPhone: no se puede pedir; la sesión sigue protegida por la contraseña
     bloqueando = true;
@@ -97,7 +99,7 @@
       <button type="button" class="pfi-si">Desbloquear con ${esc(t.nombre)}</button><button type="button" class="pfi-no">Entrar con mi contraseña</button></div>`;
     document.body.appendChild(capa);
     const abrir = async () => {
-      try { await verificar("Desbloquear tu área de cliente"); guardar({ ...leer(), ultima: Date.now() }); capa.remove(); bloqueando = false; } catch {}
+      try { await verificar("Desbloquear tu área de cliente"); guardar({ ...leer(), ultima: Date.now() }); renovar(); capa.remove(); bloqueando = false; } catch {}
     };
     capa.querySelector(".pfi-si").onclick = abrir;
     capa.querySelector(".pfi-no").onclick = async () => {

@@ -746,6 +746,8 @@
       try {
         await apiJson("/api/pp-cliente/clave", { method: "PUT", body: JSON.stringify({ actual: a, nueva: n }) });
         signedInUser.cambiarClave = false; w.remove();
+        // Con la contraseña provisional el servidor no daba los datos: se recarga para ver ya todo.
+        if (obligatoria) setTimeout(() => location.reload(), 1600);
         const t = document.createElement("div"); t.className = "ppf-banner"; t.style.alignItems = "center";
         t.innerHTML = `<div style="text-align:center"><h4>Contraseña guardada</h4><p>A partir de ahora entra con tu correo y esta contraseña.</p><div class="ppf-bts"><button class="ppf-no" type="button">Entendido</button></div></div>`;
         t.querySelector("button").onclick = () => t.remove(); document.body.appendChild(t);
