@@ -122,8 +122,12 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
   const esCorreo = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || ""));
   const ocultar = v => { const [a, b] = String(v).split("@"); return `${a.slice(0, 2)}${"•".repeat(Math.max(2, a.length - 2))}@${b}`; };
   let correo = { listo: false, comprobado: 0 };
+  // ¿Puede la app del despacho mandar correos? (código de acceso y enlace de contraseña nueva)
   async function correoListo() {
     if (String(process.env.PP_DOS_PASOS || "").toLowerCase() === "no") return false;
+    return correoDisponible();
+  }
+  async function correoDisponible() {
     const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, ""), clave = String(process.env.PP_PUENTE_CLAVE || "");
     if (!puente || !clave) return false;
     if (Date.now() - correo.comprobado < 10 * 60000) return correo.listo;
@@ -150,6 +154,14 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
     catch (e) { console.warn(`[cuentas-cliente] No se pudo enviar el código a ${cuenta.usuario}: ${e.message}. Se entra sin código.`); delete s.dosPasos; delete s.codigo; guardar(); return false; }
     return true;
   }
+  // ---- «He olvidado mi contraseña»: enlace por correo (30 min, un solo uso) ----
+  const recFile = path.join(dataDirectory, "pp-cliente-recuperar.json");
+  const recuperaciones = () => { try { return JSON.parse(fs.readFileSync(recFile, "utf8")) || []; } catch { return []; } };
+  const guardarRec = l => { try { fs.mkdirSync(dataDirectory, { recursive: true }); const tmp = `${recFile}.tmp`; fs.writeFileSync(tmp, JSON.stringify(l.filter(x => x.expira > Date.now() - 864e5)), { mode: 0o600 }); fs.renameSync(tmp, recFile); } catch {} };
+  const pedidosRec = new Map();
+  const limiteRec = (clave, max) => { const l = (pedidosRec.get(clave) || []).filter(t => Date.now() - t < 3600000); if (l.length >= max) return false; l.push(Date.now()); pedidosRec.set(clave, l); return true; };
+  const URL_APP = () => String(process.env.PP_PUBLIC_URL || "https://app.propymesasesores.es").replace(/\/+$/, "");
+  const recValida = token => { const h = huella(String(token || "")); return recuperaciones().find(x => x.h === h && !x.usado && x.expira > Date.now()) || null; };
   const conPasos = (user, s) => ({ ...user, dosPasos: s.dosPasos || "", correoOculto: s.dosPasos ? ocultar(s.usuario) : "" });
   const cerrarSesionesDe = usuario => { let c = false; for (const [k, v] of sessions) if (norma(v.usuario) === norma(usuario)) { sessions.delete(k); c = true; } if (c) guardar(); };
 
@@ -270,7 +282,62 @@ module.exports = function createCuentasCliente({ dataDirectory, loadMetadata, js
   // Devuelve true si ha respondido. Si deja pasar la petición, marca req.ppCliente (lo devuelve currentUser)
   // y req.ppForzar (readJson lo mezcla en el cuerpo) para que el cliente sea siempre el suyo.
   return function handle(req, res, requestPath) {
+    // Enlaces universales (el enlace del correo abre la app del iPhone) y la página de nueva contraseña.
+    if (requestPath === "/.well-known/apple-app-site-association" || requestPath === "/apple-app-site-association") {
+      req.resume(); res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" });
+      res.end(JSON.stringify({ applinks: { apps: [], details: [{ appID: "474LY5UQ46.es.propymesasesores.app", appIDs: ["474LY5UQ46.es.propymesasesores.app"], paths: ["/recuperar*"], components: [{ "/": "/recuperar*" }] }] } }));
+      return true;
+    }
+    if (requestPath === "/recuperar" && req.method === "GET") {
+      fs.readFile(path.join(__dirname, "public", "index.html"), (err, html) => {
+        if (err) { res.writeHead(302, { Location: "/" }); return res.end(); }
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(html);
+      });
+      return true;
+    }
     if (!requestPath.startsWith("/api/")) return false;
+    if (requestPath === "/api/pp-cliente/recuperar" && req.method === "POST") {
+      leer(req).then(async ({ correo: dado }) => {
+        const ip = ipDe(req), email = String(dado || "").trim().toLowerCase().slice(0, 160);
+        if (!esCorreo(email)) return json(res, 400, { error: "Escribe el correo con el que entras en la app." });
+        if (!limiteRec(`ip:${ip}`, 10) || !limiteRec(`c:${email}`, 3)) return json(res, 429, { error: "Has pedido demasiados enlaces. Inténtalo dentro de una hora." });
+        if (!(await correoDisponible())) return json(res, 503, { error: "Ahora mismo no podemos enviar correos. Llama al despacho y te ayudamos." });
+        const generico = { ok: true, mensaje: "Si ese correo tiene acceso a la app, te hemos enviado un enlace para crear una contraseña nueva. Revisa también la carpeta de spam." };
+        const cuenta = cuentas().find(c => norma(c.usuario) === norma(email) && !c.bloqueado);
+        if (!cuenta) return json(res, 200, generico);   // misma respuesta: no se dice si el correo existe
+        const token = crypto.randomBytes(32).toString("hex"), user = usuarioDe(cuenta);
+        guardarRec([...recuperaciones().filter(x => norma(x.usuario) !== norma(cuenta.usuario)), { h: huella(token), usuario: cuenta.usuario, expira: Date.now() + 30 * 60000, usado: false }]);
+        const puente = String(process.env.PP_PUENTE_URL || "").replace(/\/+$/, "");
+        try {
+          const r = await fetch(`${puente}/api/puente/recuperar-correo`, { method: "POST", signal: AbortSignal.timeout(20000),
+            headers: { "Content-Type": "application/json", "X-Clave": String(process.env.PP_PUENTE_CLAVE || "") },
+            body: JSON.stringify({ para: cuenta.usuario, enlace: `${URL_APP()}/recuperar?t=${token}`, nombre: user?.name || "", despacho: cuenta.despacho || "ProPymes Asesores" }) });
+          if (!r.ok) throw new Error(`el despacho respondió ${r.status}`);
+        } catch (e) { console.warn(`[cuentas-cliente] Enlace de contraseña a ${cuenta.usuario}: ${e.message}`); return json(res, 502, { error: "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos." }); }
+        json(res, 200, generico);
+      }).catch(() => { if (!res.headersSent) json(res, 400, { error: "Petición no válida." }); });
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/recuperar/estado" && req.method === "GET") {
+      const r = recValida(new URL(req.url, "http://x").searchParams.get("t"));
+      json(res, 200, r ? { valido: true, correo: ocultar(r.usuario) } : { valido: false });
+      return true;
+    }
+    if (requestPath === "/api/pp-cliente/recuperar/confirmar" && req.method === "POST") {
+      leer(req).then(({ t, nueva }) => {
+        const r = recValida(t);
+        if (!r) return json(res, 400, { error: "El enlace ha caducado o ya se ha usado. Pide uno nuevo desde «He olvidado mi contraseña»." });
+        nueva = String(nueva || "");
+        if (nueva.length < 8 || nueva.length > 128) return json(res, 400, { error: "La contraseña debe tener al menos 8 caracteres." });
+        const cuenta = cuentas().find(c => norma(c.usuario) === norma(r.usuario));
+        if (!cuenta || cuenta.bloqueado) return json(res, 400, { error: "Esta cuenta no está activa. Ponte en contacto con el despacho." });
+        actualizarCuenta(cuenta.usuario, { ...hashDe(nueva), provisional: false });
+        guardarRec(recuperaciones().map(x => x.h === r.h ? { ...x, usado: true } : x));
+        cerrarSesionesDe(cuenta.usuario); fallos.delete(norma(cuenta.usuario));
+        json(res, 200, { ok: true });
+      }).catch(() => json(res, 400, { error: "No se pudo cambiar la contraseña." }));
+      return true;
+    }
     if (requestPath === "/api/pp-cliente/login" && req.method === "POST") {
       leer(req).then(async ({ usuario, password }) => {
         const ip = ipDe(req), hasta = bloqueoDe(usuario), porIp = fallosIp.get(ip);
