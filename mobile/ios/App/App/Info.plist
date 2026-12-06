@@ -10,6 +10,8 @@
         <string>ProPymes Asesores</string>
 	<key>NSCameraUsageDescription</key>
 	<string>La cámara se usa para escanear facturas y documentos y enviarlos a tu asesor.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID protege el acceso a tu área de cliente. Tus datos de Face ID los guarda tu iPhone: ProPymes nunca los recibe.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Se usa para adjuntar fotos de facturas y documentos y enviarlas a tu asesor.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
