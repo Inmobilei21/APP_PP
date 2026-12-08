@@ -5,11 +5,15 @@ import { createServer } from "node:http";
 import { readFile, stat, readdir } from "node:fs/promises";
 import { dirname, join, normalize, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { brotliCompressSync, gzipSync, constants as zc } from "node:zlib";
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "dist");
 const TIPOS = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
   ".jpg": "image/jpeg", ".webp": "image/webp", ".xml": "application/xml; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon",
-  ".ics": "text/calendar; charset=utf-8", ".pdf": "application/pdf" };
+  ".ics": "text/calendar; charset=utf-8", ".pdf": "application/pdf", ".woff2": "font/woff2" };
+// Comprimidos en memoria (brotli o gzip) para que la web pese menos en el móvil.
+const COMPRIMIBLE = new Set(["", ".html", ".css", ".js", ".svg", ".xml", ".txt", ".md", ".json", ".ics"]);
+const cacheZ = new Map();
 
 // Direcciones antiguas que ya no existen como página (redirecciones que tenía la web de Wix y páginas retiradas).
 export const REDIRECCIONES = {
@@ -190,12 +194,29 @@ export function crearServidor() {
     const enlaces = [`<${E_WEB}/sitemap.xml>; rel="sitemap"; type="application/xml"`, `<${E_WEB}/llms.txt>; rel="describedby"; type="text/plain"`];
     if (html && md && await archivo(md)) enlaces.push(`<${E_WEB}${encodeURI(md)}>; rel="alternate"; type="text/markdown"`);
     if (html || ext === ".md") { res.setHeader("Link", enlaces.join(", ")); res.setHeader("Vary", "Accept"); }
-    res.writeHead(200, {
+    const cab = {
       "Content-Type": html ? "text/html; charset=utf-8" : ext === ".md" ? "text/markdown; charset=utf-8" : ext === ".txt" ? "text/plain; charset=utf-8" : TIPOS[ext] || "application/octet-stream",
-      "Cache-Control": html ? "public, max-age=300" : "public, max-age=604800",
+      "Cache-Control": html ? "public, max-age=300" : ext === ".woff2" ? "public, max-age=31536000, immutable" : "public, max-age=604800",
       "X-Content-Type-Options": "nosniff",
-    });
-    res.end(await readFile(f));
+    };
+    let cuerpo = await readFile(f);
+    if (COMPRIMIBLE.has(ext) && cuerpo.length > 1024) {
+      const ae = String(req.headers["accept-encoding"] || "");
+      const enc = /\bbr\b/.test(ae) ? "br" : /\bgzip\b/.test(ae) ? "gzip" : "";
+      res.setHeader("Vary", res.hasHeader("Vary") ? "Accept, Accept-Encoding" : "Accept-Encoding");
+      if (enc) {
+        const clave = `${enc}:${f}`, st = await stat(f), c = cacheZ.get(clave);
+        if (c && c.t === st.mtimeMs) cuerpo = c.b;
+        else {
+          cuerpo = enc === "br" ? brotliCompressSync(cuerpo, { params: { [zc.BROTLI_PARAM_QUALITY]: 9 } }) : gzipSync(cuerpo, { level: 9 });
+          if (cacheZ.size > 500) cacheZ.clear();
+          cacheZ.set(clave, { t: st.mtimeMs, b: cuerpo });
+        }
+        cab["Content-Encoding"] = enc;
+      }
+    }
+    res.writeHead(200, cab);
+    res.end(req.method === "HEAD" ? undefined : cuerpo);
   });
 }
 

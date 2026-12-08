@@ -4,7 +4,7 @@ import { R } from "./rutas.mjs";
 import { icono, WHATSAPP } from "./iconos.mjs";
 
 export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const V = "5";   // versión de css/js (caché)
+const V = "6";   // versión de css/js (caché)
 
 // ruta: dirección pública de la página («/», «/fiscal», «/post/…»). La canónica es siempre el dominio definitivo.
 export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts = [], claseBody = "", jsonLd = null, indexar = true, tipo = "website", imagen = "" }) {
@@ -37,9 +37,8 @@ ${indexar ? `<link rel="canonical" href="${url}">\n<link rel="alternate" type="t
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/img/icono.png?v=2">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/web.css?v=${V}">
 ${[].concat(jsonLd || []).map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, "\\u003c")}</script>`).join("\n")}
 <script>window.PP_R=${JSON.stringify(rutasJs)}</script>
@@ -113,7 +112,7 @@ function pie() {
   </div>
   <div class="pie-in">
     <div class="pie-marca">
-      <img src="/img/logo-vertical-blanco.png" alt="ProPymes Asesores Legales" width="170" height="102">
+      <img src="/img/logo-vertical-blanco.png" alt="ProPymes Asesores Legales" width="170" height="102" loading="lazy" decoding="async">
       <p>${esc(E.lema)}.</p>
     </div>
     <div>
