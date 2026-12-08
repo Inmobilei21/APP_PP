@@ -83,6 +83,7 @@ async function consulta(req, res) {
 // Dominio definitivo. En cualquier otra dirección (la provisional de Railway) se pide a Google que no indexe.
 const DOMINIO = "www.propymesasesores.es";
 
+const E_WEB = "https://www.propymesasesores.es";
 export function crearServidor() {
   return createServer(async (req, res) => {
     const host = String(req.headers.host || "").toLowerCase();
@@ -120,6 +121,10 @@ export function crearServidor() {
       return;
     }
     let f = await archivo(ruta === "/" ? "index.html" : ruta);
+    // Agentes de IA: si piden Markdown («Accept: text/markdown»), se da la versión .md de la página.
+    const quiereMd = /text\/markdown/i.test(String(req.headers.accept || "")) && !/\.[a-z0-9]+$/i.test(ruta);
+    const md = !/\.[a-z0-9]+$/i.test(ruta) || ruta.endsWith(".html") ? (ruta === "/" || ruta === "/index.html" ? "/index.md" : `${ruta.replace(/\.html$/, "")}.md`) : "";
+    if (quiereMd && md) { const fm = await archivo(md); if (fm) f = fm; }
     // Portada PNG de un artículo que aún no se ha descargado: se da la imagen general de la web.
     if (!f && /^\/img\/portadas\/[^/]+\.png$/.test(ruta)) f = await archivo("/img/compartir.jpg");
     if (!f) {
@@ -129,8 +134,12 @@ export function crearServidor() {
     }
     const ext = extname(f).toLowerCase();
     const html = !ext || ext === ".html";
+    // Cabeceras «Link» (RFC 8288): dónde están el mapa del sitio, el resumen para IA y la versión en Markdown.
+    const enlaces = [`<${E_WEB}/sitemap.xml>; rel="sitemap"; type="application/xml"`, `<${E_WEB}/llms.txt>; rel="describedby"; type="text/plain"`];
+    if (html && md && await archivo(md)) enlaces.push(`<${E_WEB}${encodeURI(md)}>; rel="alternate"; type="text/markdown"`);
+    if (html || ext === ".md") { res.setHeader("Link", enlaces.join(", ")); res.setHeader("Vary", "Accept"); }
     res.writeHead(200, {
-      "Content-Type": html ? "text/html; charset=utf-8" : TIPOS[ext] || "application/octet-stream",
+      "Content-Type": html ? "text/html; charset=utf-8" : ext === ".md" ? "text/markdown; charset=utf-8" : ext === ".txt" ? "text/plain; charset=utf-8" : TIPOS[ext] || "application/octet-stream",
       "Cache-Control": html ? "public, max-age=300" : "public, max-age=604800",
       "X-Content-Type-Options": "nosniff",
     });

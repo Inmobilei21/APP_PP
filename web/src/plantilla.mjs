@@ -19,7 +19,8 @@ export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts
 <meta name="google-site-verification" content="cV9Rz6IoJyGHmCGfFzMxw2FuWvw9qWhZWVDpRInAfEI">
 <title>${esc(tituloCompleto)}</title>
 <meta name="description" content="${esc(descripcion)}">
-${indexar ? `<link rel="canonical" href="${url}">` : '<meta name="robots" content="noindex, follow">'}
+${indexar ? `<link rel="canonical" href="${url}">\n<link rel="alternate" type="text/markdown" href="${E.web}${encodeURI(ruta === "/" || ruta === "/index.html" ? "/index.md" : ruta.replace(/\.html$/, "") + ".md")}">` : '<meta name="robots" content="noindex, follow">'}
+<link rel="describedby" type="text/plain" href="${E.web}/llms.txt">
 <meta property="og:type" content="${tipo}">
 <meta property="og:locale" content="es_ES">
 <meta property="og:site_name" content="ProPymes Asesores">

@@ -94,13 +94,37 @@ export function listaPaginas(posts = []) {
 // Ruta pública → archivo (en modo .html, «/» es index.html).
 const archivo = ruta => (ruta === "/" || ruta === "/index.html" ? "index.html" : ruta.replace(/^\//, ""));
 
+// Versión en Markdown de cada página, para agentes de IA (se sirve en <ruta>.md y al pedir «Accept: text/markdown»).
+export const rutaMd = ruta => (ruta === "/" || ruta === "/index.html" ? "/index.md" : `${ruta.replace(/\.html$/, "")}.md`);
+const entidades = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " ", laquo: "«", raquo: "»", middot: "·", ndash: "–", mdash: "—", hellip: "…", euro: "€" };
+function aMarkdown(html) {
+  const abs = u => /^(https?:|mailto:|tel:)/.test(u) ? u : `${E.web}${u.startsWith("/") ? "" : "/"}${u}`;
+  let t = String(html)
+    .replace(/<(script|style|svg|noscript|form|template|iframe)\b[\s\S]*?<\/\1>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(button|select|input|textarea|label)\b[\s\S]*?(<\/\1>|\/?>)/gi, "");
+  t = t.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n, x) => `\n\n${"#".repeat(Math.min(6, Math.max(2, +n)))} ${x.replace(/<[^>]+>/g, "").trim()}\n\n`)
+    .replace(/<a\b[^>]*href="([^"#][^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, h, x) => { const txt = x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); return txt ? `[${txt}](${abs(h.replace(/&amp;/g, "&"))})` : ""; })
+    .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, x) => `**${x.trim()}**`)
+    .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, x) => x.trim() ? `*${x.trim()}*` : "")
+    .replace(/<li\b[^>]*>/gi, "\n- ").replace(/<\/li>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|section|article|ul|ol|header|footer|blockquote|dl|dt|dd|tr|table|figure|figcaption)>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#?\w+);/g, (m, k) => entidades[k] ?? (k[0] === "#" ? String.fromCodePoint(k[1] === "x" ? parseInt(k.slice(2), 16) : +k.slice(1)) : m));
+  return t.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function paginaMd(p) {
+  const url = `${E.web}${encodeURI(p.ruta === "/index.html" ? "/" : p.ruta)}`;
+  return `# ${p.titulo.replace(/\s*\|.*$/, "")}\n\n> ${p.descripcion}\n\nFuente: ${url}\n\n${aMarkdown(p.cuerpo)}\n\n---\n\n${E.nombre} · ${E.direccion}, ${E.cp} ${E.ciudad} · Tel. ${E.telefono} · WhatsApp +${E.whatsapp} · ${E.email} · Cita: ${E.web}/contacto#cita\n`;
+}
+
 export function generar({ posts = [], limpias = true, wix = false } = {}) {
   modo(limpias);
   const hoy = new Date().toISOString().slice(0, 10);
   const lista = listaPaginas(posts);
   const out = { "img/iconos.svg": sprite() };
   for (const p of posts) out[`img/portadas/${p.slug}.svg`] = portadaSvg(p.title);
-  for (const p of lista) out[archivo(p.ruta)] = wix ? conMedia(pagina(p)) : pagina(p);
+  for (const p of lista) { out[archivo(p.ruta)] = wix ? conMedia(pagina(p)) : pagina(p); if (p.indexar !== false) out[rutaMd(p.ruta).replace(/^\//, "")] = paginaMd(p); }
   out["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${lista.map(p => `  <url><loc>${E.web}${encodeURI(p.ruta === "/index.html" ? "/" : p.ruta)}</loc><lastmod>${(p.lastmod || hoy).slice(0, 10)}</lastmod></url>`).join("\n")}
@@ -138,7 +162,23 @@ ${posts.map(p => `- [${p.title}](${url(R.post(p))}): ${p.descripcion}`).join("\n
 - [Política de privacidad](${url(R.privacidad)})
 - [Mapa del sitio](${E.web}/sitemap.xml)
 `;
-  out["robots.txt"] = `User-agent: *\nAllow: /\n\nSitemap: ${E.web}/sitemap.xml\n`;
+  // Señales de contenido (contentsignals.org): sí a buscadores y a que los asistentes de IA lean y citen la web;
+  // no a usar los textos para entrenar modelos. Los robots que solo entrenan, fuera; los de búsqueda y respuesta, dentro.
+  const entrenar = ["GPTBot", "ClaudeBot", "CCBot", "Google-Extended", "Applebot-Extended", "meta-externalagent", "Bytespider", "anthropic-ai", "cohere-training-data-crawler"];
+  const buscar = ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "DuckAssistBot", "MistralAI-User"];
+  out["robots.txt"] = `# Uso del contenido: búsqueda y respuestas de IA sí, entrenamiento de modelos no.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+
+${buscar.map(b => `User-agent: ${b}`).join("\n")}
+Allow: /
+
+${entrenar.map(b => `User-agent: ${b}`).join("\n")}
+Disallow: /
+
+Sitemap: ${E.web}/sitemap.xml
+`;
   return out;
 }
 export { conMedia, listaPaginas as _lista };
