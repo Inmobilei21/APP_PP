@@ -48,13 +48,17 @@ jobs:
           printf '%s' "$KS" | tr -cd 'A-Za-z0-9+/=' > "$RUNNER_TEMP/subida.b64"
           echo "Longitud de la clave en base64: $(wc -c < "$RUNNER_TEMP/subida.b64") caracteres (debe ser 5864)"
           base64 -d "$RUNNER_TEMP/subida.b64" > "$RUNNER_TEMP/subida.jks" || { echo "::error::El secreto PLAY_KEYSTORE_BASE64 no está completo: vuelve a copiarlo entero"; exit 1; }
-          keytool -list -keystore "$RUNNER_TEMP/subida.jks" -storepass "$PW" >/dev/null || { echo "::error::La clave no abre con PLAY_KEYSTORE_PASSWORD: revisa los dos secretos"; exit 1; }
+          # La contraseña es solo letras y números: se quitan espacios o saltos de línea que se colaran al copiarla.
+          PWT=$(printf '%s' "$PW" | tr -d ' \t\r\n')
+          echo "::add-mask::$PWT"
+          echo "Longitud de la contraseña: ${#PWT} caracteres (debe ser 28)"
+          echo "PP_KEYSTORE_PASSWORD=$PWT" >> "$GITHUB_ENV"
+          keytool -list -keystore "$RUNNER_TEMP/subida.jks" -storepass "$PWT" >/dev/null || { echo "::error::La clave no abre con PLAY_KEYSTORE_PASSWORD: revisa los dos secretos"; exit 1; }
           rm -f "$RUNNER_TEMP/subida.b64"
       - name: Compilar AAB firmado
         working-directory: mobile/android
         env:
           PP_KEYSTORE_PATH: ${{ runner.temp }}/subida.jks
-          PP_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
           PP_VERSION_CODE: ${{ github.run_number }}00
         run: ./gradlew --no-daemon bundleRelease
       - run: |
