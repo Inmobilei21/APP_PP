@@ -21,6 +21,10 @@ export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts
 <meta name="description" content="${esc(descripcion)}">
 ${indexar ? `<link rel="canonical" href="${url}">\n<link rel="alternate" type="text/markdown" href="${E.web}${encodeURI(ruta === "/" || ruta === "/index.html" ? "/index.md" : ruta.replace(/\.html$/, "") + ".md")}">` : '<meta name="robots" content="noindex, follow">'}
 <link rel="describedby" type="text/plain" href="${E.web}/llms.txt">
+<meta name="agent:endpoint" content="${E.web}/.well-known/search">
+<meta name="agent:method" content="GET">
+<meta name="agent:query-param" content="q">
+<meta name="agent:response-format" content="text/markdown">
 <meta property="og:type" content="${tipo}">
 <meta property="og:locale" content="es_ES">
 <meta property="og:site_name" content="ProPymes Asesores">

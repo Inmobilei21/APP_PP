@@ -115,7 +115,8 @@ function aMarkdown(html) {
 }
 function paginaMd(p) {
   const url = `${E.web}${encodeURI(p.ruta === "/index.html" ? "/" : p.ruta)}`;
-  return `# ${p.titulo.replace(/\s*\|.*$/, "")}\n\n> ${p.descripcion}\n\nFuente: ${url}\n\n${aMarkdown(p.cuerpo)}\n\n---\n\n${E.nombre} · ${E.direccion}, ${E.cp} ${E.ciudad} · Tel. ${E.telefono} · WhatsApp +${E.whatsapp} · ${E.email} · Cita: ${E.web}/contacto#cita\n`;
+  const fm = `---\ntitle: ${JSON.stringify(p.titulo.replace(/\s*\|.*$/, ""))}\nurl: ${url}\nlang: es\nagent:\n  search: ${E.web}/.well-known/search?q={query}\n  index: ${E.web}/llms.txt\n---\n\n`;
+  return `${fm}# ${p.titulo.replace(/\s*\|.*$/, "")}\n\n> ${p.descripcion}\n\nFuente: ${url}\n\n${aMarkdown(p.cuerpo)}\n\n---\n\n${E.nombre} · ${E.direccion}, ${E.cp} ${E.ciudad} · Tel. ${E.telefono} · WhatsApp +${E.whatsapp} · ${E.email} · Cita: ${E.web}/contacto#cita\n`;
 }
 
 export function generar({ posts = [], limpias = true, wix = false } = {}) {

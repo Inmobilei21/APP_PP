@@ -2,7 +2,7 @@
 // (/fiscal, /jurídico, /post/…), redirige con 301 las direcciones antiguas y las .html, y da un 404 propio.
 //   node web/build.mjs && PORT=8080 node web/servidor.mjs
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, readdir } from "node:fs/promises";
 import { dirname, join, normalize, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -84,6 +84,56 @@ async function consulta(req, res) {
 const DOMINIO = "www.propymesasesores.es";
 
 const E_WEB = "https://www.propymesasesores.es";
+// Índice de búsqueda con las versiones Markdown de las páginas (se rehace cada 5 minutos por si cambia el blog).
+let indice = { t: 0, docs: [] };
+const plano = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+async function cargarIndice() {
+  if (Date.now() - indice.t < 5 * 60e3 && indice.docs.length) return indice.docs;
+  const docs = [];
+  const recorrer = async dir => {
+    for (const e of await readdir(join(DIST, dir), { withFileTypes: true }).catch(() => [])) {
+      const rel = dir ? `${dir}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (!/^(img|css|js|descargas)$/.test(rel)) await recorrer(rel); continue; }
+      if (!e.name.endsWith(".md")) continue;
+      const texto = await readFile(join(DIST, rel), "utf8").catch(() => "");
+      const titulo = (texto.match(/^# (.+)$/m) || [])[1] || rel;
+      const resumen = (texto.match(/^> (.+)$/m) || [])[1] || "";
+      const ruta = "/" + rel.replace(/\.md$/, "").replace(/^index$/, "");
+      docs.push({ titulo, resumen, url: `${E_WEB}${encodeURI(ruta)}`, md: `${E_WEB}${encodeURI("/" + rel)}`, texto, plano: plano(texto), planoTitulo: plano(titulo) });
+    }
+  };
+  await recorrer("");
+  indice = { t: Date.now(), docs };
+  return docs;
+}
+async function buscarParaAgentes(req, res) {
+  let q = new URL(req.url, "http://x").searchParams.get("q") || "";
+  if (!q && ["POST", "QUERY"].includes(req.method)) {
+    const cuerpo = await new Promise(ok => { let d = ""; req.on("data", c => { d += c; if (d.length > 4000) req.destroy(); }); req.on("end", () => ok(d)); req.on("error", () => ok("")); });
+    try { q = JSON.parse(cuerpo).q || ""; } catch { q = cuerpo; }
+  }
+  q = String(q).trim().slice(0, 200);
+  const cab = { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" };
+  if (!q) {
+    res.writeHead(200, cab).end(`# Buscador de ProPymes Asesores para agentes\n\nBusca en las páginas y artículos de ${E_WEB}.\n\nUso: \`GET ${E_WEB}/.well-known/search?q=su+pregunta\` (también \`POST\` con \`{"q": "..."}\`). Devuelve los resultados en Markdown con enlace a cada página y a su versión .md.\n`);
+    return;
+  }
+  const palabras = plano(q).split(/[^a-z0-9ñ]+/).filter(w => w.length > 2);
+  const docs = await cargarIndice();
+  const puntuados = docs.map(d => {
+    let p = 0;
+    for (const w of palabras) { p += (d.planoTitulo.split(w).length - 1) * 6; p += Math.min(10, d.plano.split(w).length - 1); }
+    return { d, p };
+  }).filter(x => x.p > 0).sort((a, b) => b.p - a.p).slice(0, 6);
+  const fragmento = d => {
+    const i = palabras.map(w => d.plano.indexOf(w)).filter(n => n > 0).sort((a, b) => a - b)[0] ?? 0;
+    return d.texto.slice(Math.max(0, i - 120), i + 220).replace(/\s+/g, " ").replace(/[#>*]/g, "").trim();
+  };
+  const cuerpo = puntuados.length
+    ? puntuados.map((x, n) => `${n + 1}. [${x.d.titulo}](${x.d.url}) · [Markdown](${x.d.md})\n   ${x.d.resumen || fragmento(x.d)}\n   > …${fragmento(x.d)}…`).join("\n\n")
+    : "No hay resultados. Pruebe con otras palabras o consulte el índice: " + E_WEB + "/llms.txt";
+  res.writeHead(200, cab).end(`# Resultados para «${q.replace(/[\r\n]/g, " ")}»\n\n${cuerpo}\n\n---\nProPymes Asesores · Tel. 953 24 40 01 · Cita: ${E_WEB}/contacto#cita\n`);
+}
 export function crearServidor() {
   return createServer(async (req, res) => {
     const host = String(req.headers.host || "").toLowerCase();
@@ -100,6 +150,8 @@ export function crearServidor() {
       return;
     }
     if (ruta === "/api/consulta") { await consulta(req, res); return; }
+    // Buscador para agentes de IA: GET /.well-known/search?q=… (o POST {"q": …}) → resultados en Markdown.
+    if (ruta === "/.well-known/search") { await buscarParaAgentes(req, res); return; }
     if (ruta === "/api/blog/ultimos") {
       const todos = new URL(req.url, "http://x").searchParams.has("todos");
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" })
