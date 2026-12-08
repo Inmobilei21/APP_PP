@@ -1,0 +1,62 @@
+# App de Android firmada para Google Play (archivo .aab, artefacto «propymes-google-play»).
+# Se lanza a mano: Actions → «App Android · Google Play» → Run workflow.
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   PLAY_KEYSTORE_BASE64  → la clave de subida (.jks) en base64
+#   PLAY_KEYSTORE_PASSWORD → su contraseña
+# El número de versión (versionCode) es el número de ejecución del workflow seguido de «00» (100, 200…), así siempre sube.
+name: App Android · Google Play
+
+on:
+  workflow_dispatch:
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Comprobar secretos
+        env:
+          KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KS" ] || { echo "::error::Falta el secreto PLAY_KEYSTORE_BASE64"; exit 1; }
+          [ -n "$PW" ] || { echo "::error::Falta el secreto PLAY_KEYSTORE_PASSWORD"; exit 1; }
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Configuración de Firebase (si está)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
+      - name: Clave de subida
+        env:
+          KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+        run: printf '%s' "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/subida.jks"
+      - name: Compilar AAB firmado
+        working-directory: mobile/android
+        env:
+          PP_KEYSTORE_PATH: ${{ runner.temp }}/subida.jks
+          PP_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PP_VERSION_CODE: ${{ github.run_number }}00
+        run: ./gradlew --no-daemon bundleRelease
+      - run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab propymes-asesores.aab
+          echo "versionCode: ${{ github.run_number }}00" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: propymes-google-play
+          path: mobile/propymes-asesores.aab
+      - name: Limpiar
+        if: always()
+        run: rm -f "$RUNNER_TEMP/subida.jks"

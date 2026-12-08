@@ -7,7 +7,8 @@ android {
         applicationId "es.propymesasesores.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Cada compilación para Google Play sube el número (lo pone el workflow «App Android · Google Play»).
+        versionCode((System.getenv("PP_VERSION_CODE") ?: "1").toInteger())
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -16,8 +17,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Firma para Google Play: la clave de subida llega por secretos de GitHub (nunca está en el repositorio).
+    signingConfigs {
+        release {
+            if (System.getenv("PP_KEYSTORE_PATH")) {
+                storeFile file(System.getenv("PP_KEYSTORE_PATH"))
+                storePassword System.getenv("PP_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("PP_KEY_ALIAS") ?: "propymes"
+                keyPassword System.getenv("PP_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("PP_KEYSTORE_PATH")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
