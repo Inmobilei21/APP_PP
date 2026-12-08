@@ -42,7 +42,14 @@ jobs:
       - name: Clave de subida
         env:
           KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
-        run: printf '%s' "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/subida.jks"
+          PW: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+        run: |
+          # Solo se quedan los caracteres de base64 (por si al copiar se coló un espacio, un salto de línea o un carácter invisible).
+          printf '%s' "$KS" | tr -cd 'A-Za-z0-9+/=' > "$RUNNER_TEMP/subida.b64"
+          echo "Longitud de la clave en base64: $(wc -c < "$RUNNER_TEMP/subida.b64") caracteres (debe ser 5864)"
+          base64 -d "$RUNNER_TEMP/subida.b64" > "$RUNNER_TEMP/subida.jks" || { echo "::error::El secreto PLAY_KEYSTORE_BASE64 no está completo: vuelve a copiarlo entero"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/subida.jks" -storepass "$PW" >/dev/null || { echo "::error::La clave no abre con PLAY_KEYSTORE_PASSWORD: revisa los dos secretos"; exit 1; }
+          rm -f "$RUNNER_TEMP/subida.b64"
       - name: Compilar AAB firmado
         working-directory: mobile/android
         env:
