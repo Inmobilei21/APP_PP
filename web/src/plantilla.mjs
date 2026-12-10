@@ -4,7 +4,7 @@ import { R } from "./rutas.mjs";
 import { icono, WHATSAPP } from "./iconos.mjs";
 
 export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const V = "6";   // versión de css/js (caché)
+const V = "7";   // versión de css/js (caché)
 
 // ruta: dirección pública de la página («/», «/fiscal», «/post/…»). La canónica es siempre el dominio definitivo.
 export function pagina({ ruta, titulo, descripcion, activo = "", cuerpo, scripts = [], claseBody = "", jsonLd = null, indexar = true, tipo = "website", imagen = "" }) {
@@ -122,6 +122,7 @@ function pie() {
         <li>${icono("telefono")}<a href="tel:${E.telefonoLink}">${E.telefono}</a></li>
         <li>${WHATSAPP}<a href="https://wa.me/${E.whatsapp}" target="_blank" rel="noopener">${E.movil}</a></li>
         <li>${icono("correo")}<a href="mailto:${E.email}">${E.email}</a></li>
+        <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg><a href="${E.instagram}" target="_blank" rel="noopener">Instagram @propymes.es</a></li>
         <li>${icono("reloj")}<span>${esc(E.horario)}</span></li>
       </ul>
     </div>
