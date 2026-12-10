@@ -26,9 +26,9 @@ export const EMPRESA = {
   // Perfiles de la asesoría en otras webs (datos estructurados «sameAs»). Añadir aquí Instagram y LinkedIn cuando estén.
   perfiles: [
     "https://g.page/r/CVTp-U93CLLBEBM",
-    "https://www.instagram.com/propymes.es/",
+    "https://www.instagram.com/propymesasesores/",
   ],
-  instagram: "https://www.instagram.com/propymes.es/",
+  instagram: "https://www.instagram.com/propymesasesores/",
 };
 
 // Formularios de Wix (sitio nuevo) y cliente OAuth de la web.
